@@ -8,7 +8,7 @@ version = "1.0.0"
 keywords = ["go", "feature", "strata", "orm", "soft-delete", "hooks", "transactions"]
 
 [metadata]
-difficulty = "medium-hard"          # author estimate; recalibrate after model runs
+difficulty = "medium"
 category = "software-development"
 task_type = "feature"
 base_commit = "4f2e90e99b8b7deb2ce34b92132c333bdc0deefd"

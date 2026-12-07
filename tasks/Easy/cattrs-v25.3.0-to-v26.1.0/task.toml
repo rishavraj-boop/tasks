@@ -17,6 +17,7 @@ target_commit = "fd887b7b268d5e2b550beafe0cbde5e6f514646b"
 src_lines_changed = 565
 category = "software-engineering"
 language = "python"
+difficulty = "easy"
 
 [verifier]
 timeout_sec = 3000.0

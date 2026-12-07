@@ -17,7 +17,7 @@ base_commit = "v1.1.4"
 target_commit = "v1.2.1"
 merged_at = "2023-11-16..2026-04-03"
 category = "software-engineering"
-difficulty = "hard"
+difficulty = "easy"
 expert_time_estimate_min = 1200.0
 
 [verifier]

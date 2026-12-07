@@ -29,7 +29,7 @@ upstream_prs = [
 ]
 merged_at = "2024-09-26..2025-06-06"
 category = "software-engineering"
-difficulty = "hard"
+difficulty = "expert"
 expert_time_estimate_min = 240.0
 
 [verifier]

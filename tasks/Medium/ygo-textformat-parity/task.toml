@@ -18,7 +18,7 @@ target_commit = "ccc8f790aa6b77f41aac66d08edbe9f1c4f78c9a"
 upstream_prs = ["https://github.com/reearth/ygo/pull/295"]
 merged_at = "2026-10-09"
 category = "software-engineering"
-difficulty = "hard"
+difficulty = "medium"
 expert_time_estimate_min = 360.0
 
 [verifier]
