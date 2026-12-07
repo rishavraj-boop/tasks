@@ -1,0 +1,38 @@
+schema_version = "1.4"
+artifacts = ["/workspace/repo"]
+
+[task]
+name = "originbench/cmj-v026-release"
+version = "0.1.0"
+description = "Release evolution: take commonmark-java from 0.22.0 to 0.26.0 given the changelog and the added public declarations (a new footnotes extension module with inline footnotes, SourceSpan input index, TextContentRenderer line break rendering, tables without a blank line, MarkdownRenderer fixes, image alt text with code spans). Scored by the per-feature fraction of the release fail-to-pass tests that pass, times the fraction of previously passing ones that still pass."
+authors = [{ name = "Rishav Raj" }]
+keywords = ["java", "commonmark", "markdown", "release-evolution", "originbench"]
+
+[metadata]
+repo = "https://github.com/commonmark/commonmark-java"
+license = "BSD-2-Clause"
+language = "java"
+style = "release-evolution"
+base_commit = "commonmark-parent-0.22.0"
+target_commit = "commonmark-parent-0.26.0"
+merged_at = "2024-03-15..2025-09-13"
+category = "software-engineering"
+difficulty = "hard"
+expert_time_estimate_min = 900.0
+
+[verifier]
+timeout_sec = 3000.0
+user = "root"
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 3000.0
+# No prebuilt image: Harbor builds environment/Dockerfile (network is needed at build time only).
+cpus = 2
+memory_mb = 6144
+storage_mb = 8192
+network_mode = "no-network"
+workdir = "/workspace/repo"

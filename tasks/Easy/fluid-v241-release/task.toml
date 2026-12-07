@@ -1,0 +1,38 @@
+schema_version = "1.4"
+artifacts = ["/workspace/repo"]
+
+[task]
+name = "originbench/fluid-v241-release"
+version = "0.1.0"
+description = "Release evolution: take Fluid (.NET Liquid template engine) from v2.31.0 to v2.41.0 given the v2.40.0 and v2.41.0 release notes and the 2.41 documentation (tablerow and ifchanged tags, Shopify-compatible money filters, strict variables and filters, enums, JsonNode values, time zone resolution, include error paths, AOT-safe member accessors with a source generator). Scored by the per-feature fraction of the release's fail-to-pass tests that pass, times the fraction of previously passing tests that still pass."
+authors = [{ name = "Rishav Raj" }]
+keywords = ["csharp", "dotnet", "liquid", "template-engine", "release-evolution", "originbench"]
+
+[metadata]
+repo = "https://github.com/sebastienros/fluid"
+license = "MIT"
+language = "csharp"
+style = "release-evolution"
+base_commit = "v2.31.0"
+target_commit = "v2.41.0"
+merged_at = "2025-11-07..2026-10-03"
+category = "software-engineering"
+difficulty = "hard"
+expert_time_estimate_min = 900.0
+
+[verifier]
+timeout_sec = 3000.0
+user = "root"
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 3000.0
+# No prebuilt image: Harbor builds environment/Dockerfile (network is needed at build time only).
+cpus = 2
+memory_mb = 6144
+storage_mb = 8192
+network_mode = "no-network"
+workdir = "/workspace/repo"

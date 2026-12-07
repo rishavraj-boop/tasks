@@ -1,0 +1,37 @@
+schema_version = "1.4"
+artifacts = ["/workspace/repo"]
+
+[task]
+name = "originbench/hct-v081-release"
+version = "0.1.0"
+description = "Release evolution: take the Haskell containers package from 0.7 to 0.8.1 given the 0.8 and 0.8.1 changelog and the added type signatures (compareSize, mapMaybe for Seq/Set/IntSet, fromSetA/fromSetMaybe, upsert family, pop, takeR/dropR/splitAtR, Data.Set.Merge and Data.Map.Merge.Set, fromDescList for IntMap/IntSet, ...). Scored by the per-feature fraction of the release fail-to-pass properties that pass, times the fraction of previously passing ones that still pass."
+authors = [{ name = "Rishav Raj" }]
+keywords = ["haskell", "containers", "data-structures", "release-evolution", "originbench"]
+
+[metadata]
+repo = "https://github.com/haskell/containers"
+license = "BSD-2-Clause"
+language = "haskell"
+style = "release-evolution"
+base_commit = "v0.7"
+target_commit = "v0.8.1"
+category = "software-engineering"
+difficulty = "hard"
+expert_time_estimate_min = 600.0
+
+[verifier]
+timeout_sec = 3000.0
+user = "root"
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 3000.0
+# No prebuilt image: Harbor builds environment/Dockerfile (network is needed at build time only).
+cpus = 2
+memory_mb = 6144
+storage_mb = 8192
+network_mode = "no-network"
+workdir = "/workspace/repo"

@@ -1,0 +1,38 @@
+schema_version = "1.4"
+artifacts = ["/workspace/repo"]
+
+[task]
+name = "originbench/argparse-v31-release"
+version = "0.1.0"
+description = "Release evolution: take argparse (C++17 command-line parser) from v2.9 to v3.1 given the v3.0 and v3.1 release notes and the v3.1 README (choices, store_into, flag(), hidden arguments and aliases, mutually exclusive groups, usage and help layout, binary numbers, container-style access, bool conversion). Scored by the per-feature fraction of the release's fail-to-pass test cases that pass, times the fraction of previously passing cases that still pass."
+authors = [{ name = "Rishav Raj" }]
+keywords = ["cpp", "cli", "command-line", "release-evolution", "originbench"]
+
+[metadata]
+repo = "https://github.com/p-ranav/argparse"
+license = "MIT"
+language = "cpp"
+style = "release-evolution"
+base_commit = "v2.9"
+target_commit = "v3.1"
+merged_at = "2022-2024"
+category = "software-engineering"
+difficulty = "hard"
+expert_time_estimate_min = 600.0
+
+[verifier]
+timeout_sec = 3000.0
+user = "root"
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 2400.0
+# No prebuilt image: Harbor builds environment/Dockerfile (network is needed at build time only).
+cpus = 2
+memory_mb = 6144
+storage_mb = 8192
+network_mode = "no-network"
+workdir = "/workspace/repo"

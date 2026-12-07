@@ -1,0 +1,38 @@
+schema_version = "1.4"
+artifacts = ["/workspace/repo"]
+
+[task]
+name = "originbench/jaq-v312-release"
+version = "0.1.0"
+description = "Release evolution: take the jaq jq-clone workspace from 2.3.0 to 3.1.2 given the 3.x release notes and reference manual (reworked core/std/json libraries, new jaq-fmts multi-format crate with YAML, CBOR, TOML, XML, CSV/TSV, byte strings, path filters, halt handling, new CLI options). Scored by the per-feature fraction of the release's fail-to-pass test functions that pass, times the fraction of previously passing ones that still pass; a workspace that does not compile scores 0."
+authors = [{ name = "Rishav Raj" }]
+keywords = ["rust", "jq", "json", "release-evolution", "originbench"]
+
+[metadata]
+repo = "https://github.com/01mf02/jaq"
+license = "MIT"
+language = "rust"
+style = "release-evolution"
+base_commit = "v2.3.0"
+target_commit = "v3.1.2"
+merged_at = "2025-07-07..2026-10-21"
+category = "software-engineering"
+difficulty = "hard"
+expert_time_estimate_min = 2400.0
+
+[verifier]
+timeout_sec = 3600.0
+user = "root"
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 3000.0
+# No prebuilt image: Harbor builds environment/Dockerfile (network is needed at build time only).
+cpus = 2
+memory_mb = 8192
+storage_mb = 12288
+network_mode = "no-network"
+workdir = "/workspace/repo"

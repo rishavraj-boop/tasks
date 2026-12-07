@@ -1,0 +1,5 @@
+[msbuild]
+project = ["Tomlyn.slnx", "Tomlyn.Signed/Tomlyn.Signed.csproj"]
+[github]
+user = "xoofx"
+repo = "Tomlyn"

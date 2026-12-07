@@ -1,0 +1,260 @@
+diff -ru 2.6.0/site/docs/dom.md 2.11.1/site/docs/dom.md
+--- 2.6.0/site/docs/dom.md	2026-11-14 09:03:26.992554800 +0530
++++ 2.11.1/site/docs/dom.md	2026-11-14 09:03:28.933437600 +0530
+@@ -191,7 +191,7 @@
+ {
+     if (metadata.TryGetProperty("title", out var prop) && prop is not null)
+     {
+-        // prop.LeadingTrivia  - comments before the key ("# Application title")
++        // prop.LeadingTrivia  - comments and blank lines before the key ("# Application title")
+         // prop.TrailingTrivia - comments after the value
+         // prop.Span           - source location (line, column, offset)
+         // prop.DisplayKind    - how the value was written in the source
+@@ -215,11 +215,13 @@
+ 
+ | Property | Type | Description |
+ | --- | --- | --- |
+-| `LeadingTrivia` | `List<`[`TomlSyntaxTriviaMetadata`](xref:Tomlyn.Model.TomlSyntaxTriviaMetadata)`>?` | Comments/whitespace before the key. |
++| `LeadingTrivia` | `List<`[`TomlSyntaxTriviaMetadata`](xref:Tomlyn.Model.TomlSyntaxTriviaMetadata)`>?` | Comments, whitespace and blank lines before the key (or table header). A blank line is a `NewLine` entry that does not end a comment. |
+ | `TrailingTrivia` | `List<`[`TomlSyntaxTriviaMetadata`](xref:Tomlyn.Model.TomlSyntaxTriviaMetadata)`>?` | Comments/whitespace after the value. |
+ | `TrailingTriviaAfterEndOfLine` | `List<`[`TomlSyntaxTriviaMetadata`](xref:Tomlyn.Model.TomlSyntaxTriviaMetadata)`>?` | Trivia after the end-of-line. |
+ | `Span` | [`TomlSourceSpan`](xref:Tomlyn.Text.TomlSourceSpan) | Source location of the key-value pair. |
+ | `DisplayKind` | [`TomlPropertyDisplayKind`](xref:Tomlyn.Model.TomlPropertyDisplayKind) | How the value appeared in the original source. |
+ 
++When the same options serialize the object again, this trivia is written back: comments and blank lines are kept, and every line ends with the configured [`NewLine`](xref:Tomlyn.TomlSerializerOptions.NewLine). Blank lines inside a multi-line array, and before the header of a subsequent `[[array]]` element (elements are always separated by one blank line), are not kept.
++
+ > [!NOTE]
+ > For full-fidelity syntax round-trip (preserving every character), prefer [`SyntaxParser`](xref:Tomlyn.Parsing.SyntaxParser) - see [Low-level APIs](low-level.md).
+diff -ru 2.6.0/site/docs/serialization.md 2.11.1/site/docs/serialization.md
+--- 2.6.0/site/docs/serialization.md	2026-11-14 09:03:26.992554800 +0530
++++ 2.11.1/site/docs/serialization.md	2026-11-14 09:03:28.962823000 +0530
+@@ -109,7 +109,7 @@
+ | [`PropertyNameCaseInsensitive`](xref:Tomlyn.TomlSerializerOptions.PropertyNameCaseInsensitive) | `bool` | `false` | Case-insensitive property matching when reading. |
+ | [`MaxDepth`](xref:Tomlyn.TomlSerializerOptions.MaxDepth) | `int` | `0` (`64` effective) | Maximum nesting depth when reading or writing TOML containers. |
+ | [`DefaultIgnoreCondition`](xref:Tomlyn.TomlSerializerOptions.DefaultIgnoreCondition) | [`TomlIgnoreCondition`](xref:Tomlyn.TomlIgnoreCondition) | `WhenWritingNull` | Skips null/default values when writing. |
+-| [`WriteIndented`](xref:Tomlyn.TomlSerializerOptions.WriteIndented) | `bool` | `true` | Enables indentation for nested tables. |
++| [`WriteIndented`](xref:Tomlyn.TomlSerializerOptions.WriteIndented) | `bool` | `true` | Indents the elements of multi-line arrays (see `ArrayLayout`). |
+ | [`IndentSize`](xref:Tomlyn.TomlSerializerOptions.IndentSize) | `int` | `2` | Spaces per indent level. |
+ | [`NewLine`](xref:Tomlyn.TomlSerializerOptions.NewLine) | [`TomlNewLineKind`](xref:Tomlyn.TomlNewLineKind) | `Lf` | Line ending style (`Lf` or `CrLf`). |
+ | [`MappingOrder`](xref:Tomlyn.TomlSerializerOptions.MappingOrder) | [`TomlMappingOrderPolicy`](xref:Tomlyn.TomlMappingOrderPolicy) | `Declaration` | Property ordering within tables. |
+@@ -119,9 +119,11 @@
+ | [`RootValueKeyName`](xref:Tomlyn.TomlSerializerOptions.RootValueKeyName) | `string` | `"value"` | Key name used when `RootValueHandling` is `WrapInRootKey`. |
+ | [`InlineTablePolicy`](xref:Tomlyn.TomlSerializerOptions.InlineTablePolicy) | [`TomlInlineTablePolicy`](xref:Tomlyn.TomlInlineTablePolicy) | `Never` | When to emit inline tables (`Never`, `WhenSmall`, `Always`). |
+ | [`TableArrayStyle`](xref:Tomlyn.TomlSerializerOptions.TableArrayStyle) | [`TomlTableArrayStyle`](xref:Tomlyn.TomlTableArrayStyle) | `Headers` | Array-of-tables style (`Headers` = `[[a]]`, `InlineArrayOfTables` = `a = [{...}]`). |
++| [`BlankLineBeforeTableHeaders`](xref:Tomlyn.TomlSerializerOptions.BlankLineBeforeTableHeaders) | `bool` | `false` | Writes a blank line before each `[table]` / `[[array]]` header that follows other content. |
++| [`ArrayLayout`](xref:Tomlyn.TomlSerializerOptions.ArrayLayout) | [`TomlArrayLayout`](xref:Tomlyn.TomlArrayLayout) | `Inline` | Array layout (`Inline` = `a = [1, 2]`, `Multiline` = one element per line). |
+ | [`StringStylePreferences`](xref:Tomlyn.TomlSerializerOptions.StringStylePreferences) | [`TomlStringStylePreferences`](xref:Tomlyn.TomlStringStylePreferences) | *(see below)* | Controls string emission style (basic, literal, multiline). |
+ | [`PolymorphismOptions`](xref:Tomlyn.TomlSerializerOptions.PolymorphismOptions) | [`TomlPolymorphismOptions`](xref:Tomlyn.TomlPolymorphismOptions) | *(see below)* | Polymorphism discriminator settings. |
+-| [`MetadataStore`](xref:Tomlyn.TomlSerializerOptions.MetadataStore) | [`ITomlMetadataStore?`](xref:Tomlyn.Serialization.ITomlMetadataStore) | `null` | Captures trivia (comments, source spans) during deserialization. |
++| [`MetadataStore`](xref:Tomlyn.TomlSerializerOptions.MetadataStore) | [`ITomlMetadataStore?`](xref:Tomlyn.Serialization.ITomlMetadataStore) | `null` | Captures trivia (comments, blank lines, source spans) during deserialization and writes it back when serializing. |
+ | [`SourceName`](xref:Tomlyn.TomlSerializerOptions.SourceName) | `string?` | `null` | File/path name included in [`TomlException`](xref:Tomlyn.TomlException) messages. |
+ | [`TypeInfoResolver`](xref:Tomlyn.TomlSerializerOptions.TypeInfoResolver) | [`ITomlTypeInfoResolver?`](xref:Tomlyn.ITomlTypeInfoResolver) | `null` | Custom metadata resolver (advanced). |
+ | [`Converters`](xref:Tomlyn.TomlSerializerOptions.Converters) | `IReadOnlyList<TomlConverter>` | empty | Custom converters for type mapping. |
+@@ -207,6 +209,112 @@
+ - Writable members still use replace semantics unless object creation handling says to populate.
+ - Without [`TomlSingleOrArrayAttribute`](xref:Tomlyn.Serialization.TomlSingleOrArrayAttribute), collection members require a TOML array.
+ 
++### Tables, arrays of tables, and inline tables
++
++Typed collections whose element type writes as a TOML table (for example POCOs, dictionaries, or `TomlTable`) serialize as semantic arrays of tables when they are written as a table property:
++
++```csharp
++public sealed class Config
++{
++    public Package[] Package { get; set; } = [];
++}
++
++public sealed class Package
++{
++    public string Name { get; set; } = "";
++}
++```
++
++```toml
++[[Package]]
++Name = "core"
++
++[[Package]]
++Name = "tools"
++```
++
++Empty object collections still write as ordinary empty arrays (`Package = []`), because TOML has no header syntax for an empty array of tables. Primitive collections continue to write as ordinary arrays.
++
++[`TableArrayStyle`](xref:Tomlyn.TomlSerializerOptions.TableArrayStyle) controls how arrays of tables are formatted:
++
++| Value | Behavior |
++| --- | --- |
++| [`Headers`](xref:Tomlyn.TomlTableArrayStyle.Headers) | Emit array-of-table headers (`[[Package]]`). This is the default. |
++| [`InlineArrayOfTables`](xref:Tomlyn.TomlTableArrayStyle.InlineArrayOfTables) | Emit inline arrays of inline tables (`Package = [{Name = "core"}]`) when the contents can be written inline. |
++
++[`InlineTablePolicy`](xref:Tomlyn.TomlSerializerOptions.InlineTablePolicy) similarly controls whether nested object values may be emitted as inline tables.
++
++By default, table headers directly follow the preceding values, and only the elements of an array of tables are separated by a blank line. Set [`BlankLineBeforeTableHeaders`](xref:Tomlyn.TomlSerializerOptions.BlankLineBeforeTableHeaders) to separate every table, which is easier to read in larger documents:
++
++```csharp
++var options = new TomlSerializerOptions { BlankLineBeforeTableHeaders = true };
++```
++
++```toml
++name = "foo"
++version = 1
++
++[database]
++host = "localhost"
++
++[logging]
++level = "info"
++```
++
++No blank line is written at the start of the document, and a blank line already captured with the comments of a header by a [`MetadataStore`](xref:Tomlyn.TomlSerializerOptions.MetadataStore) is not doubled.
++
++### Multi-line arrays
++
++[`ArrayLayout`](xref:Tomlyn.TomlSerializerOptions.ArrayLayout) controls how array values are written. With [`Multiline`](xref:Tomlyn.TomlArrayLayout.Multiline), each element goes on its own line with a trailing comma, which keeps diffs and merges to one line per element:
++
++```csharp
++var options = new TomlSerializerOptions { ArrayLayout = TomlArrayLayout.Multiline };
++```
++
++```toml
++Name = "Example"
++Items = [
++  "A",
++  "B",
++  "C",
++]
++```
++
++- Elements are indented by [`IndentSize`](xref:Tomlyn.TomlSerializerOptions.IndentSize) spaces, or not at all when [`WriteIndented`](xref:Tomlyn.TomlSerializerOptions.WriteIndented) is `false`.
++- Empty arrays stay `[]`.
++- It applies to the array value of a key, including an inline array of tables (`TableArrayStyle = InlineArrayOfTables`). Nested arrays and arrays within inline tables stay inline.
++
++### Formatting attributes
++
++Global formatting options can be overridden for a specific member or declaring type. These attributes work with both reflection-based metadata and source-generated `TomlSerializerContext` metadata. They affect serialization formatting; they do not change parser behavior or the semantic value being deserialized.
++
++```csharp
++using Tomlyn;
++using Tomlyn.Serialization;
++
++[TomlMappingOrder(TomlMappingOrderPolicy.Alphabetical)]
++[TomlDottedKeyHandling(TomlDottedKeyHandling.Expand)]
++public sealed class Config
++{
++    [TomlTableArrayStyle(TomlTableArrayStyle.Headers)]
++    public Package[] Package { get; set; } = [];
++
++    [TomlInlineTable(TomlInlineTablePolicy.Always)]
++    public Owner Owner { get; set; } = new();
++
++    [TomlStringStyle(TomlStringStyle.Literal, PreferLiteralWhenNoEscapes = TomlBooleanPreference.True)]
++    public string Description { get; set; } = "plain text";
++}
++```
++
++| Attribute | Target | Description |
++| --- | --- | --- |
++| [`TomlTableArrayStyleAttribute`](xref:Tomlyn.Serialization.TomlTableArrayStyleAttribute) | Property/field | Overrides [`TableArrayStyle`](xref:Tomlyn.TomlSerializerOptions.TableArrayStyle) for that collection value. |
++| [`TomlInlineTableAttribute`](xref:Tomlyn.Serialization.TomlInlineTableAttribute) | Property/field | Overrides [`InlineTablePolicy`](xref:Tomlyn.TomlSerializerOptions.InlineTablePolicy) for that property value only. Nested members use their own attributes or global options. |
++| [`TomlStringStyleAttribute`](xref:Tomlyn.Serialization.TomlStringStyleAttribute) | String property/field | Overrides string style for that string value. `PreferLiteralWhenNoEscapes` and `AllowHexEscapes` use [`TomlBooleanPreference.Unspecified`](xref:Tomlyn.Serialization.TomlBooleanPreference.Unspecified) by default, so omitted preferences fall back to global [`StringStylePreferences`](xref:Tomlyn.TomlSerializerOptions.StringStylePreferences). |
++| [`TomlMappingOrderAttribute`](xref:Tomlyn.Serialization.TomlMappingOrderAttribute) | Class/struct | Overrides member ordering for that type. |
++| [`TomlDottedKeyHandlingAttribute`](xref:Tomlyn.Serialization.TomlDottedKeyHandlingAttribute) | Class/struct | Overrides dotted-key handling for member names declared on that type. Dictionary keys written by dictionary members still use dictionary/global handling. |
++
+ ### Mapping order
+ 
+ [`MappingOrder`](xref:Tomlyn.TomlSerializerOptions.MappingOrder) controls the order properties appear in the serialized output:
+@@ -218,6 +326,8 @@
+ | [`OrderThenDeclaration`](xref:Tomlyn.TomlMappingOrderPolicy.OrderThenDeclaration) | Properties with [`[TomlPropertyOrder]`](xref:Tomlyn.Serialization.TomlPropertyOrderAttribute) first, then declaration order. |
+ | [`OrderThenAlphabetical`](xref:Tomlyn.TomlMappingOrderPolicy.OrderThenAlphabetical) | Properties with [`[TomlPropertyOrder]`](xref:Tomlyn.Serialization.TomlPropertyOrderAttribute) first, then alphabetical. |
+ 
++Use [`TomlMappingOrderAttribute`](xref:Tomlyn.Serialization.TomlMappingOrderAttribute) when one type needs a different order from the global option.
++
+ ### String style preferences
+ 
+ [`TomlStringStylePreferences`](xref:Tomlyn.TomlStringStylePreferences) controls how strings are emitted:
+@@ -228,7 +338,7 @@
+     StringStylePreferences = new TomlStringStylePreferences
+     {
+         DefaultStyle = TomlStringStyle.Basic,           // default
+-        PreferLiteralWhenNoEscapes = true,              // default
++        PreferLiteralWhenNoEscapes = false,             // default
+         AllowHexEscapes = true,                         // default
+     }
+ };
+@@ -236,6 +346,8 @@
+ 
+ The four string styles are: [`Basic`](xref:Tomlyn.TomlStringStyle.Basic) (`"..."`), [`Literal`](xref:Tomlyn.TomlStringStyle.Literal) (`'...'`), [`MultilineBasic`](xref:Tomlyn.TomlStringStyle.MultilineBasic) (`"""..."""`), and [`MultilineLiteral`](xref:Tomlyn.TomlStringStyle.MultilineLiteral) (`'''...'''`).
+ 
++Use [`TomlStringStyleAttribute`](xref:Tomlyn.Serialization.TomlStringStyleAttribute) for member-specific string formatting. The attribute is valid only on `string` members.
++
+ ## Supported types
+ 
+ ### Scalars (built-in converters)
+@@ -254,7 +366,14 @@
+ 
+ - **Arrays**: `T[]`, `IList<T>`, `List<T>`, `IReadOnlyList<T>`
+ - **Sets**: `ISet<T>`, `HashSet<T>`, `SortedSet<T>`, `IReadOnlySet<T>`
+-- **Dictionaries**: `IDictionary<string, T>`, `Dictionary<string, T>`, `IReadOnlyDictionary<string, T>`, `SortedDictionary<string, T>`
++- **Dictionaries**: `IDictionary<string, T>`, `Dictionary<string, T>`, `IReadOnlyDictionary<string, T>`, and any concrete class with a public parameterless constructor that implements `IDictionary<string, T>`, such as `SortedDictionary<string, T>` or a class deriving from `Dictionary<string, T>`. Such a type is created through its own constructor when deserializing, so a comparer it sets is preserved:
++
++  ```csharp
++  public sealed class Cache() : Dictionary<string, CacheEntry>(StringComparer.OrdinalIgnoreCase);
++
++  [TomlSerializable(typeof(Cache))]
++  internal partial class MyContext : TomlSerializerContext { }
++  ```
+ - **Immutable collections**: `ImmutableArray<T>`, `ImmutableList<T>`, `ImmutableDictionary<string, T>`, etc.
+ 
+ ### DOM types
+@@ -287,6 +406,9 @@
+ | [`TomlRequiredAttribute`](xref:Tomlyn.Serialization.TomlRequiredAttribute) | [`JsonRequiredAttribute`](xref:System.Text.Json.Serialization.JsonRequiredAttribute) | Member must be present in the TOML input; missing values throw [`TomlException`](xref:Tomlyn.TomlException). |
+ |  | [`JsonObjectCreationHandlingAttribute`](xref:System.Text.Json.Serialization.JsonObjectCreationHandlingAttribute) | Overrides replace/populate behavior for a specific member during deserialization. |
+ | [`TomlSingleOrArrayAttribute`](xref:Tomlyn.Serialization.TomlSingleOrArrayAttribute) |  | Allows a collection member to accept either a single TOML value or a TOML array during deserialization. |
++| [`TomlTableArrayStyleAttribute`](xref:Tomlyn.Serialization.TomlTableArrayStyleAttribute) |  | Overrides array-of-tables formatting for a collection member. |
++| [`TomlInlineTableAttribute`](xref:Tomlyn.Serialization.TomlInlineTableAttribute) |  | Overrides inline-table formatting for a member value. |
++| [`TomlStringStyleAttribute`](xref:Tomlyn.Serialization.TomlStringStyleAttribute) |  | Overrides string formatting for a string member. |
+ | [`TomlExtensionDataAttribute`](xref:Tomlyn.Serialization.TomlExtensionDataAttribute) | [`JsonExtensionDataAttribute`](xref:System.Text.Json.Serialization.JsonExtensionDataAttribute) | Captures unmapped keys into a dictionary. |
+ | [`TomlConverterAttribute`](xref:Tomlyn.Serialization.TomlConverterAttribute) | [`JsonConverterAttribute`](xref:System.Text.Json.Serialization.JsonConverterAttribute) | Selects a custom converter for a type or member (reflection only). |
+ 
+@@ -296,6 +418,8 @@
+ | --- | --- | --- |
+ | [`TomlConstructorAttribute`](xref:Tomlyn.Serialization.TomlConstructorAttribute) | [`JsonConstructorAttribute`](xref:System.Text.Json.Serialization.JsonConstructorAttribute) | Selects which constructor to use for deserialization. |
+ |  | [`JsonObjectCreationHandlingAttribute`](xref:System.Text.Json.Serialization.JsonObjectCreationHandlingAttribute) | Sets the default replace/populate behavior inherited by members of the type. |
++| [`TomlMappingOrderAttribute`](xref:Tomlyn.Serialization.TomlMappingOrderAttribute) |  | Overrides member ordering for the type. |
++| [`TomlDottedKeyHandlingAttribute`](xref:Tomlyn.Serialization.TomlDottedKeyHandlingAttribute) |  | Overrides dotted-key handling for member names declared on the type. |
+ | [`TomlPolymorphicAttribute`](xref:Tomlyn.Serialization.TomlPolymorphicAttribute) | [`JsonPolymorphicAttribute`](xref:System.Text.Json.Serialization.JsonPolymorphicAttribute) | Enables discriminator-based polymorphism on a base type. |
+ | [`TomlDerivedTypeAttribute`](xref:Tomlyn.Serialization.TomlDerivedTypeAttribute) | [`JsonDerivedTypeAttribute`](xref:System.Text.Json.Serialization.JsonDerivedTypeAttribute) | Registers a derived type and its discriminator value. |
+ 
+diff -ru 2.6.0/site/docs/source-generation.md 2.11.1/site/docs/source-generation.md
+--- 2.6.0/site/docs/source-generation.md	2026-11-14 09:03:26.992554800 +0530
++++ 2.11.1/site/docs/source-generation.md	2026-11-14 09:03:28.964839400 +0530
+@@ -99,6 +99,29 @@
+ 
+ `PreferredObjectCreationHandling` matches [`System.Text.Json`](xref:System.Text.Json): the default is [`Replace`](xref:System.Text.Json.Serialization.JsonObjectCreationHandling.Replace), and [`Populate`](xref:System.Text.Json.Serialization.JsonObjectCreationHandling.Populate) must be opted into explicitly when you want Tomlyn to reuse mutable read-only members during deserialization.
+ 
++### Sharing options across contexts
++
++To use the same options in several contexts, declare them once on an abstract base context and derive the contexts from it. The generated constructor of a context calls the base constructor that takes the options:
++
++```csharp
++[TomlSourceGenerationOptions(
++    DuplicateKeyHandling = TomlDuplicateKeyHandling.LastWins,
++    PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
++public abstract class MyTomlContextBase : TomlSerializerContext
++{
++    protected MyTomlContextBase(TomlSerializerOptions options) : base(options) { }
++}
++
++[TomlSerializable(typeof(Foo))]
++public partial class FooContext : MyTomlContextBase { }
++
++[TomlSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
++[TomlSerializable(typeof(Alice))]
++public partial class AliceContext : MyTomlContextBase { }
++```
++
++Options are applied from the most distant base class to the context itself, and each option set on a class overrides the same option of its base classes: here `AliceContext` uses camel case and still uses `LastWins`. An array option such as `Converters` is replaced, not merged.
++
+ ### Registering converters at compile time
+ 
+ ```csharp

@@ -1,0 +1,47 @@
+{
+ "features": {
+  "arg-parsing-and-converters": [
+   "test_arg::Arg.Conv.docv",
+   "test_arg::Arg.file",
+   "test_arg::Arg.info default's docv on strings",
+   "test_arg::Arg.pos_all",
+   "test_arg::Arg.pos_left",
+   "test_arg::Arg.pos_{left,right}",
+   "test_arg::Arg.pos_{left,right} ~rev:true",
+   "test_arg::Arg.required & Arg.opt",
+   "test_arg::Arg.required & Arg.pos"
+  ],
+  "cmd-and-term": [
+   "test_cmd::Cmd.group",
+   "test_cmd::Standard options",
+   "test_term::Term.app duplicates",
+   "test_term::Term.env",
+   "test_term::Term.with_used_args"
+  ],
+  "shell-completion": [
+   "test_completion::Cmd.group completions",
+   "test_completion::Context sensitive completion from optional argument",
+   "test_completion::Context sensitive completion from positional argument",
+   "test_completion::complete optional argument names",
+   "test_completion::complete optional argument values",
+   "test_completion::context sensitive completions",
+   "test_completion::no options after --",
+   "test_completion::restart any tool",
+   "test_completion::restart restricted tool"
+  ],
+  "deprecation-warnings": [
+   "test_deprecation::Deprecated command",
+   "test_deprecation::Deprecated env variable",
+   "test_deprecation::Deprecated option argument",
+   "test_deprecation::Deprecated positional argument",
+   "test_deprecation::Deprecation combined"
+  ],
+  "legacy-prefixes-and-manpages": [
+   "test_legacy_prefix::command names",
+   "test_legacy_prefix::option names",
+   "test_man::groff manpage",
+   "test_man::plain text manpage"
+  ]
+ },
+ "p2p": []
+}

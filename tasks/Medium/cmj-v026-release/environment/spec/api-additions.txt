@@ -1,0 +1,221 @@
+// Public and protected declarations added or changed in the main sources between commonmark-java 0.22.0 and 0.26.0 (one line each, per file; bodies and Javadoc are not shown).
+
+// commonmark-ext-footnotes/src/main/java/org/commonmark/ext/footnotes/FootnoteDefinition.java
+public class FootnoteDefinition extends CustomBlock
+    public FootnoteDefinition(String label)
+    public String getLabel()
+
+// commonmark-ext-footnotes/src/main/java/org/commonmark/ext/footnotes/FootnoteReference.java
+public class FootnoteReference extends CustomNode
+    public FootnoteReference(String label)
+    public String getLabel()
+
+// commonmark-ext-footnotes/src/main/java/org/commonmark/ext/footnotes/FootnotesExtension.java
+public class FootnotesExtension implements Parser.ParserExtension,
+    public static Extension create()
+    public static Builder builder()
+    public void extend(Parser.Builder parserBuilder)
+    public void extend(HtmlRenderer.Builder rendererBuilder)
+    public void extend(MarkdownRenderer.Builder rendererBuilder)
+            public NodeRenderer create(MarkdownNodeRendererContext context)
+            public Set<Character> getSpecialCharacters()
+    public static class Builder
+        public Builder inlineFootnotes(boolean inlineFootnotes)
+        public FootnotesExtension build()
+
+// commonmark-ext-footnotes/src/main/java/org/commonmark/ext/footnotes/InlineFootnote.java
+public class InlineFootnote extends CustomNode
+
+// commonmark-ext-footnotes/src/main/java/org/commonmark/ext/footnotes/internal/FootnoteBlockParser.java
+public class FootnoteBlockParser extends AbstractBlockParser
+    public FootnoteBlockParser(String label)
+    public Block getBlock()
+    public boolean isContainer()
+    public boolean canContain(Block childBlock)
+    public BlockContinue tryContinue(ParserState parserState)
+    public List<DefinitionMap<?>> getDefinitions()
+    public static class Factory implements BlockParserFactory
+        public BlockStart tryStart(ParserState state, MatchedBlockParser matchedBlockParser)
+
+// commonmark-ext-footnotes/src/main/java/org/commonmark/ext/footnotes/internal/FootnoteHtmlNodeRenderer.java
+public class FootnoteHtmlNodeRenderer implements NodeRenderer
+    public FootnoteHtmlNodeRenderer(HtmlNodeRendererContext context)
+    public Set<Class<? extends Node>> getNodeTypes()
+    public void beforeRoot(Node rootNode)
+    public void render(Node node)
+    public void afterRoot(Node rootNode)
+        public void visit(CustomBlock customBlock)
+        public void visit(CustomNode customNode)
+
+// commonmark-ext-footnotes/src/main/java/org/commonmark/ext/footnotes/internal/FootnoteLinkProcessor.java
+public class FootnoteLinkProcessor implements LinkProcessor
+    public LinkResult process(LinkInfo linkInfo, Scanner scanner, InlineParserContext context)
+
+// commonmark-ext-footnotes/src/main/java/org/commonmark/ext/footnotes/internal/FootnoteMarkdownNodeRenderer.java
+public class FootnoteMarkdownNodeRenderer implements NodeRenderer
+    public FootnoteMarkdownNodeRenderer(MarkdownNodeRendererContext context)
+    public Set<Class<? extends Node>> getNodeTypes()
+    public void render(Node node)
+
+// commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableMarkdownNodeRenderer.java
+public class TableMarkdownNodeRenderer extends TableNodeRenderer
+
+// commonmark/src/main/java/org/commonmark/internal/BlockStartImpl.java
+    public BlockStart replaceParagraphLines(int lines)
+
+// commonmark/src/main/java/org/commonmark/internal/Definitions.java
+public class Definitions
+    public <D> void addDefinitions(DefinitionMap<D> definitionMap)
+    public <V> V getDefinition(Class<V> type, String label)
+
+// commonmark/src/main/java/org/commonmark/internal/InlineParserContextImpl.java
+    public InlineParserContextImpl(List<InlineContentParserFactory> inlineContentParserFactories,
+    public List<InlineContentParserFactory> getCustomInlineContentParserFactories()
+    public List<LinkProcessor> getCustomLinkProcessors()
+    public Set<Character> getCustomLinkMarkers()
+    public <D> D getDefinition(Class<D> type, String label)
+
+// commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java
+    public InlineParserImpl(InlineParserContext context)
+    public Scanner scanner()
+        public DestinationTitle(String destination, String title)
+        public Text marker()
+        public Text openingBracket()
+        public String text()
+        public String label()
+        public String destination()
+        public String title()
+        public Position afterTextBracket()
+
+// commonmark/src/main/java/org/commonmark/internal/ParagraphParser.java
+    public List<DefinitionMap<?>> getDefinitions()
+    public List<SourceSpan> removeLines(int lines)
+
+// commonmark/src/main/java/org/commonmark/internal/inline/AutolinkInlineParser.java
+    public static class Factory implements InlineContentParserFactory
+        public Set<Character> getTriggerCharacters()
+        public InlineContentParser create()
+
+// commonmark/src/main/java/org/commonmark/internal/inline/BackslashInlineParser.java
+    public static class Factory implements InlineContentParserFactory
+        public Set<Character> getTriggerCharacters()
+        public InlineContentParser create()
+
+// commonmark/src/main/java/org/commonmark/internal/inline/BackticksInlineParser.java
+    public static class Factory implements InlineContentParserFactory
+        public Set<Character> getTriggerCharacters()
+        public InlineContentParser create()
+
+// commonmark/src/main/java/org/commonmark/internal/inline/CoreLinkProcessor.java
+public class CoreLinkProcessor implements LinkProcessor
+    public LinkResult process(LinkInfo linkInfo, Scanner scanner, InlineParserContext context)
+
+// commonmark/src/main/java/org/commonmark/internal/inline/EntityInlineParser.java
+    public static class Factory implements InlineContentParserFactory
+        public Set<Character> getTriggerCharacters()
+        public InlineContentParser create()
+
+// commonmark/src/main/java/org/commonmark/internal/inline/HtmlInlineParser.java
+    public static class Factory implements InlineContentParserFactory
+        public Set<Character> getTriggerCharacters()
+        public InlineContentParser create()
+
+// commonmark/src/main/java/org/commonmark/internal/inline/LinkResultImpl.java
+public class LinkResultImpl implements LinkResult
+    public LinkResult includeMarker()
+    public enum Type
+    public LinkResultImpl(Type type, Node node, Position position)
+    public Type getType()
+    public Node getNode()
+    public Position getPosition()
+    public boolean isIncludeMarker()
+
+// commonmark/src/main/java/org/commonmark/internal/inline/ParsedInlineImpl.java
+public class ParsedInlineImpl implements ParsedInline
+    public ParsedInlineImpl(Node node, Position position)
+
+// commonmark/src/main/java/org/commonmark/internal/renderer/NodeRendererMap.java
+    public void beforeRoot(Node node)
+    public void afterRoot(Node node)
+
+// commonmark/src/main/java/org/commonmark/internal/util/LineReader.java
+public class LineReader implements Closeable
+    public LineReader(Reader reader)
+    public String readLine() throws IOException
+    public String getLineTerminator()
+    public void close() throws IOException
+
+// commonmark/src/main/java/org/commonmark/node/DefinitionMap.java
+public class DefinitionMap<D>
+    public DefinitionMap(Class<D> type)
+    public Class<D> getType()
+    public void addAll(DefinitionMap<D> that)
+    public D putIfAbsent(String label, D definition)
+    public D get(String label)
+    public Set<String> keySet()
+    public Collection<D> values()
+
+// commonmark/src/main/java/org/commonmark/node/LinkReferenceDefinition.java
+public class LinkReferenceDefinition extends Block
+
+// commonmark/src/main/java/org/commonmark/node/ListItem.java
+    public void appendChild(Node child)
+    public void appendChild(Block child)
+
+// commonmark/src/main/java/org/commonmark/node/SourceSpan.java
+    public static SourceSpan of(int line, int col, int input, int length)
+    public int getInputIndex()
+    public SourceSpan subSpan(int beginIndex)
+    public SourceSpan subSpan(int beginIndex, int endIndex)
+
+// commonmark/src/main/java/org/commonmark/parser/Parser.java
+        public Builder customInlineContentParserFactory(InlineContentParserFactory inlineContentParserFactory)
+        public Builder linkProcessor(LinkProcessor linkProcessor)
+        public Builder linkMarker(Character linkMarker)
+
+// commonmark/src/main/java/org/commonmark/parser/beta/InlineContentParser.java
+public interface InlineContentParser
+
+// commonmark/src/main/java/org/commonmark/parser/beta/InlineContentParserFactory.java
+public interface InlineContentParserFactory
+
+// commonmark/src/main/java/org/commonmark/parser/beta/LinkInfo.java
+public interface LinkInfo
+
+// commonmark/src/main/java/org/commonmark/parser/beta/LinkProcessor.java
+public interface LinkProcessor
+
+// commonmark/src/main/java/org/commonmark/parser/beta/LinkResult.java
+public interface LinkResult
+
+// commonmark/src/main/java/org/commonmark/parser/beta/ParsedInline.java
+public interface ParsedInline
+
+// commonmark/src/main/java/org/commonmark/parser/block/AbstractBlockParser.java
+    public List<DefinitionMap<?>> getDefinitions()
+
+// commonmark/src/main/java/org/commonmark/parser/block/BlockStart.java
+    public abstract BlockStart replaceParagraphLines(int lines);
+
+// commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java
+        public void visit(Code code)
+
+// commonmark/src/main/java/org/commonmark/renderer/html/HtmlRenderer.java
+        public Builder omitSingleParagraphP(boolean omitSingleParagraphP)
+        public boolean shouldOmitSingleParagraphP()
+        public void beforeRoot(Node node)
+        public void afterRoot(Node node)
+
+// commonmark/src/main/java/org/commonmark/renderer/text/LineBreakRendering.java
+public enum LineBreakRendering
+
+// commonmark/src/main/java/org/commonmark/renderer/text/TextContentRenderer.java
+        public Builder lineBreakRendering(LineBreakRendering lineBreakRendering)
+        public LineBreakRendering lineBreakRendering()
+
+// commonmark/src/main/java/org/commonmark/renderer/text/TextContentWriter.java
+    public TextContentWriter(Appendable out, LineBreakRendering lineBreakRendering)
+    public void block()
+    public void resetBlock()
+    public void pushTight(boolean tight)
+    public void popTight()

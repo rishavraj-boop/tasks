@@ -1,0 +1,38 @@
+schema_version = "1.4"
+artifacts = ["/workspace/repo"]
+
+[task]
+name = "originbench/ron-v0123-release"
+version = "0.1.0"
+description = "Release evolution: take the ron (Rusty Object Notation) crate from 0.11.0 to 0.12.3 given the changelog and the format documents (number ranges and compact_ranges, from_value, float exponent notation, string continuation escapes, base64 removal and many parser/serializer fixes). Scored by the per-feature fraction of the release fail-to-pass tests that pass, times the fraction of previously passing ones that still pass."
+authors = [{ name = "Rishav Raj" }]
+keywords = ["rust", "ron", "serde", "release-evolution", "originbench"]
+
+[metadata]
+repo = "https://github.com/ron-rs/ron"
+license = "MIT OR Apache-2.0"
+language = "rust"
+style = "release-evolution"
+base_commit = "v0.11.0"
+target_commit = "v0.12.3"
+merged_at = "2025-08-27..2026-10-28"
+category = "software-engineering"
+difficulty = "hard"
+expert_time_estimate_min = 600.0
+
+[verifier]
+timeout_sec = 3000.0
+user = "root"
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 3000.0
+# No prebuilt image: Harbor builds environment/Dockerfile (network is needed at build time only).
+cpus = 2
+memory_mb = 6144
+storage_mb = 8192
+network_mode = "no-network"
+workdir = "/workspace/repo"

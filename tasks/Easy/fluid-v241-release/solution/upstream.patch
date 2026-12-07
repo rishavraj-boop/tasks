@@ -1,0 +1,4858 @@
+diff --git a/Directory.Packages.props b/Directory.Packages.props
+index 32d1e7f..dced8c1 100644
+--- a/Directory.Packages.props
++++ b/Directory.Packages.props
+@@ -17,14 +17,14 @@
+     <PackageVersion Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
+ 
+     <!-- Common to all TFMs -->
+-    <PackageVersion Include="Parlot" Version="1.5.2" />
++    <PackageVersion Include="Parlot" Version="1.5.9" />
+     <PackageVersion Include="TimeZoneConverter" Version="7.2.0" />
+-
++    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.13.0" />
+     <!-- Benchmarks -->
+     <PackageVersion Include="BenchmarkDotNet" Version="0.15.5" />
+     <PackageVersion Include="DotLiquid" Version="2.3.197" />
+     <PackageVersion Include="Liquid.NET" Version="0.10.0" />
+-    <PackageVersion Include="Scriban" Version="6.5.0" />
++    <PackageVersion Include="Scriban" Version="7.2.6" />
+     <PackageVersion Include="Handlebars.Net" Version="2.1.6" />
+ 
+     <!-- Testing -->
+diff --git a/Fluid.MvcViewEngine/Fluid.MvcViewEngine.csproj b/Fluid.MvcViewEngine/Fluid.MvcViewEngine.csproj
+index 33c284b..12c8d44 100644
+--- a/Fluid.MvcViewEngine/Fluid.MvcViewEngine.csproj
++++ b/Fluid.MvcViewEngine/Fluid.MvcViewEngine.csproj
+@@ -1,7 +1,7 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
++    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+     <LangVersion>latest</LangVersion>
+     <PackageIcon>logo_64x64.png</PackageIcon>
+     <IsPackable>true</IsPackable>
+@@ -28,6 +28,10 @@
+     <FrameworkReference Include="Microsoft.AspNetCore.App" Version="9.0.0" />
+   </ItemGroup>
+ 
++  <ItemGroup Condition="'$(TargetFramework)'=='net10.0'">
++    <FrameworkReference Include="Microsoft.AspNetCore.App" Version="10.0.0" />
++  </ItemGroup>
++
+   <ItemGroup>
+     <Compile Include="..\Fluid\ExceptionHelper.cs">
+       <Link>ExceptionHelper.cs</Link>
+diff --git a/Fluid.SourceGenerator/Fluid.SourceGenerator.csproj b/Fluid.SourceGenerator/Fluid.SourceGenerator.csproj
+new file mode 100644
+index 0000000..387fb5e
+--- /dev/null
++++ b/Fluid.SourceGenerator/Fluid.SourceGenerator.csproj
+@@ -0,0 +1,27 @@
++<Project Sdk="Microsoft.NET.Sdk">
++
++  <PropertyGroup>
++    <TargetFramework>netstandard2.0</TargetFramework>
++    <LangVersion>latest</LangVersion>
++    <Nullable>enable</Nullable>
++    <ImplicitUsings>true</ImplicitUsings>
++    <IsPackable>true</IsPackable>
++    <OutputItemType>Analyzer</OutputItemType>
++    <NoWarn>$(NoWarn);NU1604;RS1036;RS2008</NoWarn>
++    <IncludeBuildOutput>false</IncludeBuildOutput>
++    <IncludeSymbols>false</IncludeSymbols>
++    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
++  </PropertyGroup>
++
++  <ItemGroup>
++    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
++  </ItemGroup>
++
++  <ItemGroup>
++    <None Include="$(TargetPath)"
++          Pack="true"
++          PackagePath="analyzers/dotnet/cs"
++          Visible="false" />
++  </ItemGroup>
++
++</Project>
+diff --git a/Fluid.SourceGenerator/MemberAccessorGenerator.cs b/Fluid.SourceGenerator/MemberAccessorGenerator.cs
+new file mode 100644
+index 0000000..5bf7101
+--- /dev/null
++++ b/Fluid.SourceGenerator/MemberAccessorGenerator.cs
+@@ -0,0 +1,1095 @@
++using System.Collections.Immutable;
++using System.Text;
++using Microsoft.CodeAnalysis;
++using Microsoft.CodeAnalysis.CSharp;
++using Microsoft.CodeAnalysis.CSharp.Syntax;
++using Microsoft.CodeAnalysis.Operations;
++
++namespace Fluid.SourceGenerator;
++
++[Generator]
++public sealed class MemberAccessorGenerator : IIncrementalGenerator
++{
++    private const string RegisterAttributeType = "Fluid.FluidRegisterAttribute";
++    private const string TemplateOptionsType = "Fluid.TemplateOptions";
++    private const string TemplateContextType = "Fluid.TemplateContext";
++
++    private static readonly SymbolDisplayFormat TypeExpressionFormat = SymbolDisplayFormat.FullyQualifiedFormat
++        .WithMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
++
++    private static readonly DiagnosticDescriptor InvalidProfileMethod = new(
++        id: "FLUIDSG001",
++        title: "Invalid Fluid registration profile method",
++        messageFormat: "Method '{0}' must be a static partial method declaration with explicit accessibility and signature '(TemplateOptions options)' inside a non-generic, non-nested partial class",
++        category: "Fluid.SourceGenerator",
++        DiagnosticSeverity.Error,
++        isEnabledByDefault: true);
++
++    private static readonly DiagnosticDescriptor InvalidOptionsType = new(
++        id: "FLUIDSG002",
++        title: "Invalid Fluid template options type",
++        messageFormat: "Type '{0}' must be a partial, non-generic, non-nested class deriving from TemplateOptions",
++        category: "Fluid.SourceGenerator",
++        DiagnosticSeverity.Error,
++        isEnabledByDefault: true);
++
++    public void Initialize(IncrementalGeneratorInitializationContext context)
++    {
++        context.RegisterPostInitializationOutput(static output =>
++        {
++            output.AddSource("FluidRegisterAttribute.g.cs", AttributeSource);
++        });
++
++        var profileMethods = context.SyntaxProvider.CreateSyntaxProvider(
++                predicate: static (node, _) => node is MethodDeclarationSyntax method && method.AttributeLists.Count > 0,
++                transform: static (syntaxContext, _) => GetProfileMethod(syntaxContext))
++            .Where(static candidate => candidate is not null)
++            .Select(static (candidate, _) => candidate!);
++
++        var optionsTypes = context.SyntaxProvider.CreateSyntaxProvider(
++                predicate: static (node, _) => node is ClassDeclarationSyntax type && type.AttributeLists.Count > 0,
++                transform: static (syntaxContext, _) => GetOptionsType(syntaxContext))
++            .Where(static candidate => candidate is not null)
++            .Select(static (candidate, _) => candidate!);
++
++        var inferredModelTypes = context.SyntaxProvider.CreateSyntaxProvider(
++                predicate: static (node, _) =>
++                    node is BaseObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: >= 2 and <= 3 },
++                transform: static (syntaxContext, _) => GetTemplateContextModelType(syntaxContext))
++            .Where(static candidate => candidate is not null)
++            .Select(static (candidate, _) => candidate!);
++
++        var combined = context.CompilationProvider
++            .Combine(profileMethods.Collect())
++            .Combine(optionsTypes.Collect())
++            .Combine(inferredModelTypes.Collect());
++        context.RegisterSourceOutput(combined, static (sourceContext, source) =>
++            Execute(sourceContext, source.Left.Left.Left, source.Left.Left.Right, source.Left.Right, source.Right));
++    }
++
++    private static ProfileMethodCandidate? GetProfileMethod(GeneratorSyntaxContext context)
++    {
++        if (context.Node is not MethodDeclarationSyntax methodSyntax)
++        {
++            return null;
++        }
++
++        if (context.SemanticModel.GetDeclaredSymbol(methodSyntax) is not IMethodSymbol methodSymbol)
++        {
++            return null;
++        }
++
++        var registeredTypes = GetRegisteredTypes(methodSymbol);
++        if (registeredTypes.IsDefaultOrEmpty)
++        {
++            return null;
++        }
++
++        var hasPartialModifier = methodSyntax.Modifiers.Any(static m => m.IsKind(SyntaxKind.PartialKeyword));
++        var hasExplicitAccessibility = methodSyntax.Modifiers.Any(static m =>
++            m.IsKind(SyntaxKind.PublicKeyword) ||
++            m.IsKind(SyntaxKind.InternalKeyword) ||
++            m.IsKind(SyntaxKind.PrivateKeyword) ||
++            m.IsKind(SyntaxKind.ProtectedKeyword));
++        var hasBody = methodSyntax.Body is not null || methodSyntax.ExpressionBody is not null;
++
++        return new ProfileMethodCandidate(
++            methodSymbol,
++            registeredTypes.ToImmutableArray(),
++            hasPartialModifier,
++            hasExplicitAccessibility,
++            hasBody,
++            methodSyntax.GetLocation());
++    }
++
++    private static OptionsTypeCandidate? GetOptionsType(GeneratorSyntaxContext context)
++    {
++        if (context.Node is not ClassDeclarationSyntax typeSyntax)
++        {
++            return null;
++        }
++
++        if (context.SemanticModel.GetDeclaredSymbol(typeSyntax) is not INamedTypeSymbol typeSymbol)
++        {
++            return null;
++        }
++
++        var registeredTypes = GetRegisteredTypes(typeSymbol);
++        if (registeredTypes.IsDefaultOrEmpty)
++        {
++            return null;
++        }
++
++        var hasPartialModifier = typeSyntax.Modifiers.Any(static m => m.IsKind(SyntaxKind.PartialKeyword));
++
++        return new OptionsTypeCandidate(
++            typeSymbol,
++            registeredTypes,
++            hasPartialModifier,
++            typeSyntax.GetLocation());
++    }
++
++    private static ITypeSymbol? GetTemplateContextModelType(GeneratorSyntaxContext context)
++    {
++        if (context.SemanticModel.GetOperation(context.Node) is not IObjectCreationOperation creation ||
++            creation.Constructor is not { Parameters.Length: 3 } constructor ||
++            !string.Equals(constructor.ContainingType.ToDisplayString(), TemplateContextType, StringComparison.Ordinal) ||
++            !string.Equals(constructor.Parameters[1].Type.ToDisplayString(), TemplateOptionsType, StringComparison.Ordinal))
++        {
++            return null;
++        }
++
++        var modelArgument = creation.Arguments.FirstOrDefault(static argument => argument.Parameter?.Ordinal == 0);
++        var optionsArgument = creation.Arguments.FirstOrDefault(static argument => argument.Parameter?.Ordinal == 1);
++        if (modelArgument is null || optionsArgument is null || IsTemplateOptionsDefault(optionsArgument.Value))
++        {
++            return null;
++        }
++
++        IOperation value = modelArgument.Value;
++        while (value is IConversionOperation { IsImplicit: true } conversion)
++        {
++            value = conversion.Operand;
++        }
++
++        var modelType = value.Type;
++        if (modelType is null ||
++            modelType.SpecialType == SpecialType.System_Object ||
++            modelType.TypeKind is TypeKind.Dynamic or TypeKind.Error or TypeKind.TypeParameter or TypeKind.Interface ||
++            !CanGenerateAccessor(modelType, context.SemanticModel.Compilation))
++        {
++            return null;
++        }
++
++        return modelType.IsReferenceType
++            ? modelType.WithNullableAnnotation(NullableAnnotation.NotAnnotated)
++            : modelType;
++    }
++
++    private static bool IsTemplateOptionsDefault(IOperation operation)
++    {
++        while (operation is IConversionOperation { IsImplicit: true } conversion)
++        {
++            operation = conversion.Operand;
++        }
++
++        return operation is IFieldReferenceOperation
++        {
++            Field: { IsStatic: true, Name: "Default" } field
++        } && string.Equals(field.ContainingType.ToDisplayString(), TemplateOptionsType, StringComparison.Ordinal);
++    }
++
++    private static ImmutableArray<ITypeSymbol> GetRegisteredTypes(ISymbol symbol)
++    {
++        var registerAttributes = symbol.GetAttributes()
++            .Where(static x => string.Equals(x.AttributeClass?.ToDisplayString(), RegisterAttributeType, StringComparison.Ordinal))
++            .ToImmutableArray();
++
++        if (registerAttributes.IsDefaultOrEmpty)
++        {
++            return [];
++        }
++
++        var registeredTypes = new List<ITypeSymbol>(registerAttributes.Length);
++
++        foreach (var attribute in registerAttributes)
++        {
++            if (attribute.ConstructorArguments.Length == 0)
++            {
++                continue;
++            }
++
++            if (attribute.ConstructorArguments[0].Value is not ITypeSymbol registeredType)
++            {
++                continue;
++            }
++
++            if (registeredType is IErrorTypeSymbol || registeredType.TypeKind == TypeKind.TypeParameter)
++            {
++                continue;
++            }
++
++            registeredTypes.Add(registeredType);
++        }
++
++        return registeredTypes.ToImmutableArray();
++    }
++
++    private static void Execute(
++        SourceProductionContext context,
++        Compilation compilation,
++        ImmutableArray<ProfileMethodCandidate> methodCandidates,
++        ImmutableArray<OptionsTypeCandidate> optionsTypeCandidates,
++        ImmutableArray<ITypeSymbol> inferredModelTypes)
++    {
++        if (methodCandidates.IsDefaultOrEmpty && optionsTypeCandidates.IsDefaultOrEmpty && inferredModelTypes.IsDefaultOrEmpty)
++        {
++            return;
++        }
++
++        var validMethods = new List<ProfileMethodRegistration>();
++        var validOptionsTypes = new List<OptionsTypeRegistration>();
++        var allRegisteredTypes = new Dictionary<string, ITypeSymbol>(StringComparer.Ordinal);
++
++        foreach (var candidate in methodCandidates)
++        {
++            if (!TryValidateProfileMethod(candidate, context, out var methodRegistration))
++            {
++                continue;
++            }
++
++            validMethods.Add(methodRegistration);
++
++            foreach (var registeredType in methodRegistration.RegisteredTypes)
++            {
++                var typeExpression = registeredType.ToDisplayString(TypeExpressionFormat);
++                allRegisteredTypes[typeExpression] = registeredType;
++            }
++        }
++
++        foreach (var candidate in optionsTypeCandidates)
++        {
++            if (!TryValidateOptionsType(candidate, context, out var optionsTypeRegistration))
++            {
++                continue;
++            }
++
++            validOptionsTypes.Add(optionsTypeRegistration);
++
++            foreach (var registeredType in optionsTypeRegistration.RegisteredTypes)
++            {
++                var typeExpression = registeredType.ToDisplayString(TypeExpressionFormat);
++                allRegisteredTypes[typeExpression] = registeredType;
++            }
++        }
++
++        var explicitlyRegisteredTypes = new HashSet<string>(allRegisteredTypes.Keys, StringComparer.Ordinal);
++        var inferredTypeExpressions = new HashSet<string>(StringComparer.Ordinal);
++        if (compilation.SyntaxTrees.FirstOrDefault()?.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp9 })
++        {
++            foreach (var type in inferredModelTypes)
++            {
++                var typeExpression = type.ToDisplayString(TypeExpressionFormat);
++                allRegisteredTypes[typeExpression] = type;
++                inferredTypeExpressions.Add(typeExpression);
++            }
++        }
++
++        if (allRegisteredTypes.Count == 0)
++        {
++            return;
++        }
++
++        var accessorsByType = new Dictionary<string, AccessorRegistration>(StringComparer.Ordinal);
++        var usedAccessorNames = new HashSet<string>(StringComparer.Ordinal);
++
++        foreach (var typeEntry in allRegisteredTypes.OrderBy(static x => x.Key, StringComparer.Ordinal))
++        {
++            var members = GetMembers(typeEntry.Value);
++            var inferredMembers = GetInferredMembers(typeEntry.Value);
++            if (!explicitlyRegisteredTypes.Contains(typeEntry.Key))
++            {
++                members = inferredMembers;
++            }
++            if (members.Count == 0)
++            {
++                continue;
++            }
++
++            var accessorName = CreateAccessorName(typeEntry.Value, usedAccessorNames);
++            accessorsByType[typeEntry.Key] = new AccessorRegistration(typeEntry.Key, accessorName, members, inferredMembers);
++        }
++
++        if (accessorsByType.Count == 0)
++        {
++            return;
++        }
++
++        var methodRegistrations = validMethods
++            .Select(method => new MethodRegistration(
++                method.Method,
++                method.RegisteredTypes
++                    .Select(type => type.ToDisplayString(TypeExpressionFormat))
++                    .Where(typeExpression => accessorsByType.ContainsKey(typeExpression))
++                    .Distinct(StringComparer.Ordinal)
++                    .OrderBy(static x => x, StringComparer.Ordinal)
++                    .Select(typeExpression => accessorsByType[typeExpression])
++                    .ToImmutableArray()))
++            .Where(static method => !method.Accessors.IsDefaultOrEmpty)
++            .OrderBy(static x => x.Method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), StringComparer.Ordinal)
++            .ThenBy(static x => x.Method.Name, StringComparer.Ordinal)
++            .ToList();
++
++        var optionsTypeRegistrations = validOptionsTypes
++            .Select(optionsType => new GeneratedOptionsTypeRegistration(
++                optionsType.OptionsType,
++                optionsType.RegisteredTypes
++                    .Select(type => type.ToDisplayString(TypeExpressionFormat))
++                    .Where(typeExpression => accessorsByType.ContainsKey(typeExpression))
++                    .Distinct(StringComparer.Ordinal)
++                    .OrderBy(static x => x, StringComparer.Ordinal)
++                    .Select(typeExpression => accessorsByType[typeExpression])
++                    .ToImmutableArray()))
++            .Where(static optionsType => !optionsType.Accessors.IsDefaultOrEmpty)
++            .OrderBy(static x => x.OptionsType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), StringComparer.Ordinal)
++            .ToList();
++
++        var inferredAccessors = inferredTypeExpressions
++            .Where(accessorsByType.ContainsKey)
++            .OrderBy(static x => x, StringComparer.Ordinal)
++            .Select(typeExpression => accessorsByType[typeExpression])
++            .Where(static accessor => accessor.InferredMembers.Count > 0)
++            .ToImmutableArray();
++
++        if (methodRegistrations.Count == 0 && optionsTypeRegistrations.Count == 0 && inferredAccessors.IsDefaultOrEmpty)
++        {
++            return;
++        }
++
++        var source = new StringBuilder();
++        source.AppendLine("// <auto-generated />");
++        source.AppendLine("#nullable enable");
++        source.AppendLine();
++        source.AppendLine("namespace Fluid.SourceGenerated");
++        source.AppendLine("{");
++
++        foreach (var accessor in accessorsByType.Values.OrderBy(static x => x.TypeExpression, StringComparer.Ordinal))
++        {
++            if (explicitlyRegisteredTypes.Contains(accessor.TypeExpression))
++            {
++                AppendAccessor(source, accessor.AccessorName, accessor.TypeExpression, accessor.Members);
++            }
++            source.AppendLine();
++        }
++
++        foreach (var accessor in inferredAccessors)
++        {
++            for (var i = 0; i < accessor.InferredMembers.Count; i++)
++            {
++                var member = accessor.InferredMembers[i];
++                AppendInferredAccessor(source, accessor.AccessorName + "_Inferred" + i, accessor.TypeExpression, member);
++            }
++        }
++
++        if (!inferredAccessors.IsDefaultOrEmpty)
++        {
++            AppendInferredAccessorRegistration(source, inferredAccessors);
++        }
++
++        source.AppendLine("}");
++        source.AppendLine();
++
++        foreach (var containingTypeGroup in methodRegistrations.GroupBy(static x => x.Method.ContainingType, SymbolEqualityComparer.Default))
++        {
++            AppendProfileType(source, (INamedTypeSymbol)containingTypeGroup.Key!, containingTypeGroup.ToImmutableArray());
++            source.AppendLine();
++        }
++
++        foreach (var optionsType in optionsTypeRegistrations)
++        {
++            AppendOptionsType(source, optionsType.OptionsType, optionsType.Accessors);
++            source.AppendLine();
++        }
++
++        if (!inferredAccessors.IsDefaultOrEmpty &&
++            compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ModuleInitializerAttribute") is null)
++        {
++            source.AppendLine(ModuleInitializerAttributeSource);
++        }
++
++        context.AddSource("Fluid.MemberAccessProfiles.g.cs", source.ToString());
++    }
++
++    private static void AppendInferredAccessor(StringBuilder source, string accessorName, string typeExpression, MemberAccess member)
++    {
++        source.Append("    internal sealed class ").Append(accessorName)
++            .AppendLine(member.AsyncKind == AsyncKind.Task ? " : global::Fluid.IAsyncMemberAccessor" : " : global::Fluid.IMemberAccessor");
++        source.AppendLine("    {");
++        source.AppendLine("        public object? Get(object obj, string name, global::Fluid.TemplateContext ctx)");
++        source.AppendLine("        {");
++        source.Append("            var typed = (").Append(typeExpression).AppendLine(")obj;");
++        source.Append("            return ").Append(member.Expression).AppendLine(";");
++        source.AppendLine("        }");
++        if (member.AsyncKind == AsyncKind.Task)
++        {
++            source.AppendLine("        public async global::System.Threading.Tasks.Task<object?> GetAsync(object obj, string name, global::Fluid.TemplateContext ctx)");
++            source.AppendLine("        {");
++            source.Append("            var typed = (").Append(typeExpression).AppendLine(")obj;");
++            source.Append("            var task = ").Append(member.Expression).AppendLine(";");
++            source.AppendLine("            await task!.ConfigureAwait(false);");
++            source.AppendLine("            return task!.Result;");
++            source.AppendLine("        }");
++        }
++        source.AppendLine("    }");
++    }
++
++    private static void AppendInferredAccessorRegistration(StringBuilder source, ImmutableArray<AccessorRegistration> accessors)
++    {
++        source.AppendLine("    internal static class InferredMemberAccessorRegistration");
++        source.AppendLine("    {");
++        source.AppendLine("        [global::System.Runtime.CompilerServices.ModuleInitializer]");
++        source.AppendLine("        internal static void Register()");
++        source.AppendLine("        {");
++        foreach (var accessor in accessors)
++        {
++            for (var i = 0; i < accessor.InferredMembers.Count; i++)
++            {
++                var member = accessor.InferredMembers[i];
++
++                source.Append("            global::Fluid.DefaultMemberAccessStrategy.RegisterSourceGeneratedAccessor(typeof(")
++                    .Append(accessor.TypeExpression)
++                    .Append("), new ").Append(accessor.AccessorName).Append("_Inferred").Append(i)
++                    .Append("(), new string[] { \"").Append(member.Name).AppendLine("\" });");
++            }
++        }
++        source.AppendLine("        }");
++        source.AppendLine("    }");
++    }
++
++    private static bool TryValidateProfileMethod(ProfileMethodCandidate candidate, SourceProductionContext context, out ProfileMethodRegistration registration)
++    {
++        registration = default!;
++
++        var method = candidate.Method;
++        var containingType = method.ContainingType;
++
++        var isValid =
++            candidate.HasPartialModifier &&
++            candidate.HasExplicitAccessibility &&
++            !candidate.HasBody &&
++            method.IsStatic &&
++            method.ReturnsVoid &&
++            method.Arity == 0 &&
++            method.Parameters.Length == 1 &&
++            string.Equals(method.Parameters[0].Type.ToDisplayString(), TemplateOptionsType, StringComparison.Ordinal) &&
++            method.PartialImplementationPart is null &&
++            containingType is not null &&
++            containingType.TypeKind == TypeKind.Class &&
++            containingType.Arity == 0 &&
++            containingType.ContainingType is null &&
++            IsPartialType(containingType);
++
++        if (!isValid)
++        {
++            context.ReportDiagnostic(Diagnostic.Create(InvalidProfileMethod, candidate.Location, method.ToDisplayString()));
++            return false;
++        }
++
++        registration = new ProfileMethodRegistration(method, candidate.RegisteredTypes);
++        return true;
++    }
++
++    private static bool TryValidateOptionsType(OptionsTypeCandidate candidate, SourceProductionContext context, out OptionsTypeRegistration registration)
++    {
++        registration = default!;
++
++        var type = candidate.OptionsType;
++
++        var isValid =
++            candidate.HasPartialModifier &&
++            type.TypeKind == TypeKind.Class &&
++            type.Arity == 0 &&
++            type.ContainingType is null &&
++            InheritsFromTemplateOptions(type);
++
++        if (!isValid)
++        {
++            context.ReportDiagnostic(Diagnostic.Create(InvalidOptionsType, candidate.Location, type.ToDisplayString()));
++            return false;
++        }
++
++        registration = new OptionsTypeRegistration(type, candidate.RegisteredTypes);
++        return true;
++    }
++
++    private static bool InheritsFromTemplateOptions(INamedTypeSymbol typeSymbol)
++    {
++        for (var current = typeSymbol.BaseType; current is not null; current = current.BaseType)
++        {
++            if (string.Equals(current.ToDisplayString(), TemplateOptionsType, StringComparison.Ordinal))
++            {
++                return true;
++            }
++        }
++
++        return false;
++    }
++
++    private static bool IsPartialType(INamedTypeSymbol typeSymbol)
++    {
++        foreach (var syntaxReference in typeSymbol.DeclaringSyntaxReferences)
++        {
++            if (syntaxReference.GetSyntax() is TypeDeclarationSyntax typeSyntax &&
++                typeSyntax.Modifiers.Any(static x => x.IsKind(SyntaxKind.PartialKeyword)))
++            {
++                return true;
++            }
++        }
++
++        return false;
++    }
++
++    private static void AppendProfileType(StringBuilder source, INamedTypeSymbol containingType, ImmutableArray<MethodRegistration> methods)
++    {
++        var namespaceName = containingType.ContainingNamespace?.IsGlobalNamespace == false
++            ? containingType.ContainingNamespace.ToDisplayString()
++            : null;
++
++        if (namespaceName is not null)
++        {
++            source.Append("namespace ").Append(namespaceName).AppendLine();
++            source.AppendLine("{");
++        }
++
++        source.Append("    ")
++            .Append(GetAccessibilityKeyword(containingType.DeclaredAccessibility))
++            .Append(containingType.IsStatic ? " static" : string.Empty)
++            .Append(" partial class ")
++            .Append(containingType.Name)
++            .AppendLine();
++        source.AppendLine("    {");
++
++        foreach (var method in methods)
++        {
++            var escapedName = EscapeIdentifier(method.Method.Name);
++            source.Append("        ")
++                .Append(GetAccessibilityKeyword(method.Method.DeclaredAccessibility))
++                .Append(" static partial void ")
++                .Append(escapedName)
++                .AppendLine("(global::Fluid.TemplateOptions options)");
++            source.AppendLine("        {");
++            source.AppendLine("            if (options is null)");
++            source.AppendLine("            {");
++            source.AppendLine("                throw new global::System.ArgumentNullException(nameof(options));");
++            source.AppendLine("            }");
++            source.AppendLine("            var strategy = options.MemberAccessStrategy;");
++            source.AppendLine();
++
++            foreach (var accessor in method.Accessors)
++            {
++                source.Append("            global::Fluid.MemberAccessStrategyExtensions.Register(strategy, typeof(")
++                    .Append(accessor.TypeExpression)
++                    .Append("), \"*\", new global::Fluid.SourceGenerated.")
++                    .Append(accessor.AccessorName)
++                    .AppendLine("());");
++            }
++
++            source.AppendLine("        }");
++            source.AppendLine();
++        }
++
++        source.AppendLine("    }");
++
++        if (namespaceName is not null)
++        {
++            source.AppendLine("}");
++        }
++    }
++
++    private static void AppendOptionsType(StringBuilder source, INamedTypeSymbol optionsType, ImmutableArray<AccessorRegistration> accessors)
++    {
++        var namespaceName = optionsType.ContainingNamespace?.IsGlobalNamespace == false
++            ? optionsType.ContainingNamespace.ToDisplayString()
++            : null;
++
++        if (namespaceName is not null)
++        {
++            source.Append("namespace ").Append(namespaceName).AppendLine();
++            source.AppendLine("{");
++        }
++
++        source.Append("    ")
++            .Append(GetAccessibilityKeyword(optionsType.DeclaredAccessibility))
++            .Append(" partial class ")
++            .Append(optionsType.Name)
++            .AppendLine(" : global::Fluid.ITemplateOptionsMemberAccessorRegistrar");
++        source.AppendLine("    {");
++        source.AppendLine("        void global::Fluid.ITemplateOptionsMemberAccessorRegistrar.RegisterMemberAccessors(global::Fluid.TemplateOptions options)");
++        source.AppendLine("        {");
++        source.AppendLine("            if (options is null)");
++        source.AppendLine("            {");
++        source.AppendLine("                throw new global::System.ArgumentNullException(nameof(options));");
++        source.AppendLine("            }");
++        source.AppendLine("            var strategy = options.MemberAccessStrategy;");
++        source.AppendLine();
++
++        foreach (var accessor in accessors)
++        {
++            source.Append("            global::Fluid.MemberAccessStrategyExtensions.Register(strategy, typeof(")
++                .Append(accessor.TypeExpression)
++                .Append("), \"*\", new global::Fluid.SourceGenerated.")
++                .Append(accessor.AccessorName)
++                .AppendLine("());");
++        }
++
++        source.AppendLine("        }");
++        source.AppendLine("    }");
++
++        if (namespaceName is not null)
++        {
++            source.AppendLine("}");
++        }
++    }
++
++    private static string GetAccessibilityKeyword(Accessibility accessibility)
++    {
++        return accessibility switch
++        {
++            Accessibility.Public => "public",
++            Accessibility.Internal => "internal",
++            Accessibility.Private => "private",
++            Accessibility.Protected => "protected",
++            Accessibility.ProtectedOrInternal => "protected internal",
++            Accessibility.ProtectedAndInternal => "private protected",
++            _ => "private"
++        };
++    }
++
++    private static void AppendAccessor(StringBuilder source, string accessorName, string typeExpression, List<MemberAccess> members)
++    {
++        source.Append("    internal sealed class ").Append(accessorName).AppendLine(" : global::Fluid.IAsyncMemberAccessor");
++        source.AppendLine("    {");
++        source.AppendLine("        public object? Get(object obj, string name, global::Fluid.TemplateContext ctx)");
++        source.AppendLine("        {");
++        source.Append("            var typed = (").Append(typeExpression).AppendLine(")obj;");
++        source.AppendLine("            var comparer = ctx.Options.ModelNamesComparer;");
++        source.AppendLine();
++
++        foreach (var member in members)
++        {
++            source.Append("            if (comparer.Equals(name, \"")
++                .Append(member.Name)
++                .AppendLine("\"))");
++            source.AppendLine("            {");
++            source.Append("                return ").Append(member.Expression).AppendLine(";");
++            source.AppendLine("            }");
++        }
++
++        source.AppendLine();
++        source.AppendLine("            return null;");
++        source.AppendLine("        }");
++        source.AppendLine();
++        source.AppendLine("        public async global::System.Threading.Tasks.Task<object?> GetAsync(object obj, string name, global::Fluid.TemplateContext ctx)");
++        source.AppendLine("        {");
++        source.Append("            var typed = (").Append(typeExpression).AppendLine(")obj;");
++        source.AppendLine("            var comparer = ctx.Options.ModelNamesComparer;");
++        source.AppendLine();
++
++        foreach (var member in members)
++        {
++            source.Append("            if (comparer.Equals(name, \"")
++                .Append(member.Name)
++                .AppendLine("\"))");
++            source.AppendLine("            {");
++
++            switch (member.AsyncKind)
++            {
++                case AsyncKind.Task:
++                    source.Append("                var task = ").Append(member.Expression).AppendLine(";");
++                    source.AppendLine("                await task!.ConfigureAwait(false);");
++                    source.AppendLine("                return task!.Result;");
++                    break;
++                case AsyncKind.ValueTask:
++                    source.Append("                var valueTask = ").Append(member.Expression).AppendLine(";");
++                    source.AppendLine("                return await valueTask.ConfigureAwait(false);");
++                    break;
++                case AsyncKind.TaskWithoutResult:
++                    source.Append("                var task = ").Append(member.Expression).AppendLine(";");
++                    source.AppendLine("                await task.ConfigureAwait(false);");
++                    source.AppendLine("                return null;");
++                    break;
++                case AsyncKind.ValueTaskWithoutResult:
++                    source.Append("                var valueTask = ").Append(member.Expression).AppendLine(";");
++                    source.AppendLine("                await valueTask.ConfigureAwait(false);");
++                    source.AppendLine("                return null;");
++                    break;
++                default:
++                    source.Append("                return ").Append(member.Expression).AppendLine(";");
++                    break;
++            }
++
++            source.AppendLine("            }");
++        }
++
++        source.AppendLine();
++        source.AppendLine("            return null;");
++        source.AppendLine("        }");
++        source.AppendLine("    }");
++    }
++
++    private static List<MemberAccess> GetMembers(ITypeSymbol typeSymbol)
++    {
++        var members = new List<MemberAccess>();
++        var names = new HashSet<string>(StringComparer.Ordinal);
++
++        foreach (var property in EnumerateProperties(typeSymbol))
++        {
++            if (!names.Add(property.Name))
++            {
++                continue;
++            }
++
++            var memberName = EscapeIdentifier(property.Name);
++            if (memberName is null)
++            {
++                continue;
++            }
++
++            var expression = property.IsStatic
++                ? $"{typeSymbol.ToDisplayString(TypeExpressionFormat)}.{memberName}"
++                : $"typed.{memberName}";
++
++            members.Add(new MemberAccess(property.Name, expression, GetAsyncKind(property.Type),
++                !property.IsStatic && CanInferMemberType(property.Type)));
++        }
++
++        foreach (var field in EnumerateFields(typeSymbol))
++        {
++            if (!names.Add(field.Name))
++            {
++                continue;
++            }
++
++            var memberName = EscapeIdentifier(field.Name);
++            if (memberName is null)
++            {
++                continue;
++            }
++
++            var expression = field.IsStatic
++                ? $"{typeSymbol.ToDisplayString(TypeExpressionFormat)}.{memberName}"
++                : $"typed.{memberName}";
++
++            members.Add(new MemberAccess(field.Name, expression, GetAsyncKind(field.Type),
++                !field.IsStatic && CanInferMemberType(field.Type)));
++        }
++
++        foreach (var method in EnumerateMethods(typeSymbol))
++        {
++            if (!names.Add(method.Name))
++            {
++                continue;
++            }
++
++            var memberName = EscapeIdentifier(method.Name);
++            if (memberName is null)
++            {
++                continue;
++            }
++
++            var expression = method.IsStatic
++                ? $"{typeSymbol.ToDisplayString(TypeExpressionFormat)}.{memberName}()"
++                : $"typed.{memberName}()";
++
++            members.Add(new MemberAccess(method.Name, expression, GetAsyncKind(method.ReturnType), false));
++        }
++
++        return members;
++    }
++
++    private static List<MemberAccess> GetInferredMembers(ITypeSymbol typeSymbol)
++    {
++        var members = new Dictionary<string, MemberAccess>(StringComparer.Ordinal);
++        var properties = new HashSet<string>(StringComparer.Ordinal);
++
++        foreach (var property in EnumerateMembers(typeSymbol).OfType<IPropertySymbol>())
++        {
++            if (property.IsStatic ||
++                !properties.Add(property.Name + ":" + property.Type.ToDisplayString(TypeExpressionFormat) + ":" +
++                    string.Join(",", property.Parameters.Select(static parameter => parameter.Type.ToDisplayString(TypeExpressionFormat)))))
++            {
++                continue;
++            }
++
++            if (property.IsIndexer || property.DeclaredAccessibility != Accessibility.Public ||
++                property.GetMethod?.DeclaredAccessibility != Accessibility.Public)
++            {
++                continue;
++            }
++
++            AddMember(property, property.Type);
++        }
++
++        // Reflection registration adds fields after properties, so a field wins a name collision.
++        foreach (var field in EnumerateFields(typeSymbol))
++        {
++            if (!field.IsStatic)
++            {
++                AddMember(field, field.Type);
++            }
++        }
++
++        return members.Values.Where(static member => member.CanInfer).ToList();
++
++        void AddMember(ISymbol symbol, ITypeSymbol memberType)
++        {
++            var name = EscapeIdentifier(symbol.Name);
++            if (name is null)
++            {
++                return;
++            }
++
++            var target = SymbolEqualityComparer.Default.Equals(symbol.ContainingType, typeSymbol)
++                ? "typed"
++                : $"(({symbol.ContainingType.ToDisplayString(TypeExpressionFormat)})typed)";
++            var expression = $"{target}.{name}";
++            members[symbol.Name] = new MemberAccess(symbol.Name, expression, GetAsyncKind(memberType), CanInferMemberType(memberType));
++        }
++    }
++
++    private static IEnumerable<IPropertySymbol> EnumerateProperties(ITypeSymbol typeSymbol)
++    {
++        foreach (var symbol in EnumerateMembers(typeSymbol).OfType<IPropertySymbol>())
++        {
++            if (symbol.IsIndexer || symbol.GetMethod is null || symbol.GetMethod.DeclaredAccessibility != Accessibility.Public)
++            {
++                continue;
++            }
++
++            if (symbol.DeclaredAccessibility != Accessibility.Public)
++            {
++                continue;
++            }
++
++            yield return symbol;
++        }
++    }
++
++    private static IEnumerable<IFieldSymbol> EnumerateFields(ITypeSymbol typeSymbol)
++    {
++        foreach (var symbol in EnumerateMembers(typeSymbol).OfType<IFieldSymbol>())
++        {
++            if (symbol.DeclaredAccessibility != Accessibility.Public || symbol.IsConst)
++            {
++                continue;
++            }
++
++            yield return symbol;
++        }
++    }
++
++    private static IEnumerable<IMethodSymbol> EnumerateMethods(ITypeSymbol typeSymbol)
++    {
++        foreach (var symbol in EnumerateMembers(typeSymbol).OfType<IMethodSymbol>())
++        {
++            if (symbol.MethodKind != MethodKind.Ordinary || symbol.IsGenericMethod)
++            {
++                continue;
++            }
++
++            if (symbol.DeclaredAccessibility != Accessibility.Public || symbol.Parameters.Length != 0 || symbol.ReturnsVoid)
++            {
++                continue;
++            }
++
++            if (symbol.ContainingType.SpecialType == SpecialType.System_Object)
++            {
++                continue;
++            }
++
++            yield return symbol;
++        }
++    }
++
++    private static IEnumerable<ISymbol> EnumerateMembers(ITypeSymbol typeSymbol)
++    {
++        if (typeSymbol.TypeKind == TypeKind.Interface)
++        {
++            foreach (var member in typeSymbol.GetMembers())
++            {
++                yield return member;
++            }
++
++            foreach (var iface in typeSymbol.AllInterfaces)
++            {
++                foreach (var member in iface.GetMembers())
++                {
++                    yield return member;
++                }
++            }
++
++            yield break;
++        }
++
++        for (var current = typeSymbol; current is not null && current.SpecialType != SpecialType.System_Object; current = current.BaseType)
++        {
++            foreach (var member in current.GetMembers())
++            {
++                yield return member;
++            }
++        }
++    }
++
++    private static AsyncKind GetAsyncKind(ITypeSymbol type)
++    {
++        if (type is not INamedTypeSymbol namedType)
++        {
++            return AsyncKind.None;
++        }
++
++        var containingNamespace = namedType.ContainingNamespace?.ToDisplayString();
++        if (!string.Equals(containingNamespace, "System.Threading.Tasks", StringComparison.Ordinal))
++        {
++            return AsyncKind.None;
++        }
++
++        return namedType.Name switch
++        {
++            "Task" when namedType.IsGenericType => AsyncKind.Task,
++            "Task" => AsyncKind.TaskWithoutResult,
++            "ValueTask" when namedType.IsGenericType => AsyncKind.ValueTask,
++            "ValueTask" => AsyncKind.ValueTaskWithoutResult,
++            _ => AsyncKind.None
++        };
++    }
++
++    private static string CreateAccessorName(ITypeSymbol typeSymbol, HashSet<string> usedAccessorNames)
++    {
++        var baseName = typeSymbol.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
++        var accessorNameBuilder = new StringBuilder(baseName.Length + 16);
++
++        for (var i = 0; i < baseName.Length; i++)
++        {
++            var c = baseName[i];
++            accessorNameBuilder.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
++        }
++
++        accessorNameBuilder.Append("_GeneratedMemberAccessor");
++        var accessorName = accessorNameBuilder.ToString();
++
++        if (usedAccessorNames.Add(accessorName))
++        {
++            return accessorName;
++        }
++
++        var suffix = 2;
++        while (!usedAccessorNames.Add(accessorName + suffix))
++        {
++            suffix++;
++        }
++
++        return accessorName + suffix;
++    }
++
++    private static string? EscapeIdentifier(string identifier)
++    {
++        if (!SyntaxFacts.IsValidIdentifier(identifier))
++        {
++            return null;
++        }
++
++        return SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None ? "@" + identifier : identifier;
++    }
++
++    private sealed record ProfileMethodCandidate(
++        IMethodSymbol Method,
++        ImmutableArray<ITypeSymbol> RegisteredTypes,
++        bool HasPartialModifier,
++        bool HasExplicitAccessibility,
++        bool HasBody,
++        Location Location);
++
++    private sealed record OptionsTypeCandidate(
++        INamedTypeSymbol OptionsType,
++        ImmutableArray<ITypeSymbol> RegisteredTypes,
++        bool HasPartialModifier,
++        Location Location);
++
++    private sealed record ProfileMethodRegistration(
++        IMethodSymbol Method,
++        ImmutableArray<ITypeSymbol> RegisteredTypes);
++
++    private sealed record OptionsTypeRegistration(
++        INamedTypeSymbol OptionsType,
++        ImmutableArray<ITypeSymbol> RegisteredTypes);
++
++    private sealed record AccessorRegistration(
++        string TypeExpression,
++        string AccessorName,
++        List<MemberAccess> Members,
++        List<MemberAccess> InferredMembers);
++
++    private sealed record MethodRegistration(
++        IMethodSymbol Method,
++        ImmutableArray<AccessorRegistration> Accessors);
++
++    private sealed record GeneratedOptionsTypeRegistration(
++        INamedTypeSymbol OptionsType,
++        ImmutableArray<AccessorRegistration> Accessors);
++
++    private static bool CanInferMemberType(ITypeSymbol type)
++        => !type.IsRefLikeType && type.TypeKind is not (TypeKind.Pointer or TypeKind.FunctionPointer) &&
++            GetAsyncKind(type) is AsyncKind.None or AsyncKind.Task;
++
++    private static bool CanGenerateAccessor(ITypeSymbol type, Compilation compilation)
++    {
++        if (!type.CanBeReferencedByName || type.IsRefLikeType ||
++            !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
++        {
++            return false;
++        }
++
++        if (type is IArrayTypeSymbol array)
++        {
++            return CanGenerateAccessor(array.ElementType, compilation);
++        }
++
++        if (type is not INamedTypeSymbol namedType || namedType.IsAnonymousType)
++        {
++            return false;
++        }
++
++        for (var current = namedType; current is not null; current = current.ContainingType)
++        {
++            foreach (var syntax in current.DeclaringSyntaxReferences)
++            {
++                if (syntax.GetSyntax() is TypeDeclarationSyntax declaration &&
++                    declaration.Modifiers.Any(static modifier => modifier.IsKind(SyntaxKind.FileKeyword)))
++                {
++                    return false;
++                }
++            }
++        }
++
++        return namedType.TypeArguments.All(argument => CanGenerateAccessor(argument, compilation));
++    }
++
++    private sealed record MemberAccess(string Name, string Expression, AsyncKind AsyncKind, bool CanInfer);
++
++    private enum AsyncKind
++    {
++        None,
++        Task,
++        ValueTask,
++        TaskWithoutResult,
++        ValueTaskWithoutResult
++    }
++
++    private static readonly string AttributeSource = """
++        // <auto-generated />
++        #nullable enable
++        namespace Fluid
++        {
++            [global::System.AttributeUsage(global::System.AttributeTargets.Class | global::System.AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
++            internal sealed class FluidRegisterAttribute : global::System.Attribute
++            {
++                public FluidRegisterAttribute(global::System.Type type)
++                {
++                    Type = type;
++                }
++
++                public global::System.Type Type { get; }
++            }
++        }
++        """;
++
++    private static readonly string ModuleInitializerAttributeSource = """
++        namespace System.Runtime.CompilerServices
++        {
++            [global::System.AttributeUsage(global::System.AttributeTargets.Method, Inherited = false)]
++            internal sealed class ModuleInitializerAttribute : global::System.Attribute
++            {
++            }
++        }
++        """;
++}
+diff --git a/Fluid.ViewEngine/Fluid.ViewEngine.csproj b/Fluid.ViewEngine/Fluid.ViewEngine.csproj
+index 64cf8fb..8284829 100644
+--- a/Fluid.ViewEngine/Fluid.ViewEngine.csproj
++++ b/Fluid.ViewEngine/Fluid.ViewEngine.csproj
+@@ -1,7 +1,7 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFrameworks>netstandard2.0;net8.0;net9.0</TargetFrameworks>
++    <TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0</TargetFrameworks>
+     <LangVersion>latest</LangVersion>
+     <IsPackable>true</IsPackable>
+     <PackageIcon>logo_64x64.png</PackageIcon>
+diff --git a/Fluid.ViewEngine/FluidViewRenderer.cs b/Fluid.ViewEngine/FluidViewRenderer.cs
+index 7d03779..e5e5dc9 100644
+--- a/Fluid.ViewEngine/FluidViewRenderer.cs
++++ b/Fluid.ViewEngine/FluidViewRenderer.cs
+@@ -224,6 +224,12 @@ namespace Fluid.ViewEngine
+ 
+             template = await ParseLiquidFileAsync(path, fileProvider, includeViewStarts);
+ 
++            // Allow user to modify the template before caching (e.g., apply visitors/rewriters)
++            if (_fluidViewEngineOptions.TemplateOptions.TemplateParsed != null)
++            {
++                template = _fluidViewEngineOptions.TemplateOptions.TemplateParsed(path, template);
++            }
++
+             cache.TemplateCache[path] = template;
+ 
+             return template;
+diff --git a/Fluid.sln b/Fluid.sln
+index dd47b26..3e1ef9e 100644
+--- a/Fluid.sln
++++ b/Fluid.sln
+@@ -34,6 +34,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MinimalApis.LiquidViews", "
+ EndProject
+ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Fluid.MinimalApisSample", "Fluid.MinimalApisSample\Fluid.MinimalApisSample.csproj", "{6390F2D4-564B-455E-9C02-3DB998E5BD09}"
+ EndProject
++Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Fluid.SourceGenerator", "Fluid.SourceGenerator\Fluid.SourceGenerator.csproj", "{0E78F7FC-9A79-4A55-B228-6E57D42A15C5}"
++EndProject
+ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{D1E1DE19-67EF-43C8-BC9A-53E60D65ECFE}"
+ EndProject
+ Global
+@@ -74,6 +76,10 @@ Global
+ 		{6390F2D4-564B-455E-9C02-3DB998E5BD09}.Debug|Any CPU.Build.0 = Debug|Any CPU
+ 		{6390F2D4-564B-455E-9C02-3DB998E5BD09}.Release|Any CPU.ActiveCfg = Release|Any CPU
+ 		{6390F2D4-564B-455E-9C02-3DB998E5BD09}.Release|Any CPU.Build.0 = Release|Any CPU
++		{0E78F7FC-9A79-4A55-B228-6E57D42A15C5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
++		{0E78F7FC-9A79-4A55-B228-6E57D42A15C5}.Debug|Any CPU.Build.0 = Debug|Any CPU
++		{0E78F7FC-9A79-4A55-B228-6E57D42A15C5}.Release|Any CPU.ActiveCfg = Release|Any CPU
++		{0E78F7FC-9A79-4A55-B228-6E57D42A15C5}.Release|Any CPU.Build.0 = Release|Any CPU
+ 	EndGlobalSection
+ 	GlobalSection(SolutionProperties) = preSolution
+ 		HideSolutionNode = FALSE
+diff --git a/Fluid/Accessors/AccessorValueConverter.cs b/Fluid/Accessors/AccessorValueConverter.cs
+new file mode 100644
+index 0000000..dac87b6
+--- /dev/null
++++ b/Fluid/Accessors/AccessorValueConverter.cs
+@@ -0,0 +1,33 @@
++using Fluid.Values;
++
++namespace Fluid.Accessors;
++
++internal static class AccessorValueConverter
++{
++    public static object Convert(object value, TypeCode typeCode, bool isEnum)
++    {
++        if (value == null || isEnum)
++        {
++            return value;
++        }
++
++        return typeCode switch
++        {
++            TypeCode.Boolean => (bool)value ? BooleanValue.True : BooleanValue.False,
++            TypeCode.Byte => NumberValue.Create((byte)value),
++            TypeCode.UInt16 => NumberValue.Create((ushort)value),
++            TypeCode.UInt32 => NumberValue.Create((uint)value),
++            TypeCode.SByte => NumberValue.Create((sbyte)value),
++            TypeCode.Int16 => NumberValue.Create((short)value),
++            TypeCode.Int32 => NumberValue.Create((int)value),
++            TypeCode.UInt64 => NumberValue.Create((ulong)value),
++            TypeCode.Int64 => NumberValue.Create((long)value),
++            TypeCode.Double => NumberValue.Create((decimal)(double)value),
++            TypeCode.Single => NumberValue.Create((decimal)(float)value),
++            TypeCode.Decimal => NumberValue.Create((decimal)value),
++            TypeCode.DateTime => new DateTimeValue((DateTime)value),
++            TypeCode.String => StringValue.Create((string)value),
++            _ => value,
++        };
++    }
++}
+diff --git a/Fluid/Accessors/ReflectionFieldInfoAccessor.cs b/Fluid/Accessors/ReflectionFieldInfoAccessor.cs
+new file mode 100644
+index 0000000..82c55d3
+--- /dev/null
++++ b/Fluid/Accessors/ReflectionFieldInfoAccessor.cs
+@@ -0,0 +1,22 @@
++using System.Reflection;
++
++namespace Fluid.Accessors;
++
++internal sealed class ReflectionFieldInfoAccessor : IMemberAccessor
++{
++    private readonly FieldInfo _fieldInfo;
++    private readonly TypeCode _typeCode;
++    private readonly bool _isEnum;
++
++    public ReflectionFieldInfoAccessor(FieldInfo fieldInfo)
++    {
++        _fieldInfo = fieldInfo;
++        _typeCode = Type.GetTypeCode(fieldInfo.FieldType);
++        _isEnum = fieldInfo.FieldType.IsEnum;
++    }
++
++    public object Get(object obj, string name, TemplateContext ctx)
++    {
++        return AccessorValueConverter.Convert(_fieldInfo.GetValue(obj), _typeCode, _isEnum);
++    }
++}
+diff --git a/Fluid/Accessors/ReflectionPropertyInfoAccessor.cs b/Fluid/Accessors/ReflectionPropertyInfoAccessor.cs
+new file mode 100644
+index 0000000..8135725
+--- /dev/null
++++ b/Fluid/Accessors/ReflectionPropertyInfoAccessor.cs
+@@ -0,0 +1,22 @@
++using System.Reflection;
++
++namespace Fluid.Accessors;
++
++internal sealed class ReflectionPropertyInfoAccessor : IMemberAccessor
++{
++    private readonly PropertyInfo _propertyInfo;
++    private readonly TypeCode _typeCode;
++    private readonly bool _isEnum;
++
++    public ReflectionPropertyInfoAccessor(PropertyInfo propertyInfo)
++    {
++        _propertyInfo = propertyInfo;
++        _typeCode = Type.GetTypeCode(propertyInfo.PropertyType);
++        _isEnum = propertyInfo.PropertyType.IsEnum;
++    }
++
++    public object Get(object obj, string name, TemplateContext ctx)
++    {
++        return AccessorValueConverter.Convert(_propertyInfo.GetValue(obj), _typeCode, _isEnum);
++    }
++}
+diff --git a/Fluid/Ast/AstRewriter.cs b/Fluid/Ast/AstRewriter.cs
+index 4b5f6c0..6853c51 100644
+--- a/Fluid/Ast/AstRewriter.cs
++++ b/Fluid/Ast/AstRewriter.cs
+@@ -383,6 +383,20 @@ namespace Fluid.Ast
+             return forStatement;
+         }
+ 
++        protected internal override Statement VisitTableRowStatement(TableRowStatement tableRowStatement)
++        {
++            if (TryRewriteExpression(tableRowStatement.Source, out var newSource) |
++                TryRewriteExpression(tableRowStatement.Limit, out var newLimit) |
++                TryRewriteExpression(tableRowStatement.Offset, out var newOffset) |
++                TryRewriteExpression(tableRowStatement.Cols, out var newCols) |
++                TryRewriteStatements(tableRowStatement.Statements, out var newStatements))
++            {
++                return new TableRowStatement(newStatements.ToList(), tableRowStatement.Identifier, newSource, newLimit, newOffset, newCols);
++            }
++
++            return tableRowStatement;
++        }
++
+         protected internal override Statement VisitFromStatement(FromStatement fromStatement)
+         {
+             if (TryRewriteExpression(fromStatement.Path, out var newPath))
+@@ -406,6 +420,16 @@ namespace Fluid.Ast
+             return ifStatement;
+         }
+ 
++        protected internal override Statement VisitIfChangedStatement(IfChangedStatement ifChangedStatement)
++        {
++            if (TryRewriteStatements(ifChangedStatement.Statements, out var newStatements))
++            {
++                return new IfChangedStatement(newStatements.ToList());
++            }
++
++            return ifChangedStatement;
++        }
++
+         protected internal override Statement VisitIncludeStatement(IncludeStatement includeStatement)
+         {
+             if (TryRewriteExpression(includeStatement.For, out var newFor) |
+diff --git a/Fluid/Ast/AstVisitor.cs b/Fluid/Ast/AstVisitor.cs
+index d0e9812..9a1acc5 100644
+--- a/Fluid/Ast/AstVisitor.cs
++++ b/Fluid/Ast/AstVisitor.cs
+@@ -306,6 +306,21 @@ namespace Fluid.Ast
+             return forStatement;
+         }
+ 
++        protected internal virtual Statement VisitTableRowStatement(TableRowStatement tableRowStatement)
++        {
++            Visit(tableRowStatement.Source);
++            Visit(tableRowStatement.Limit);
++            Visit(tableRowStatement.Offset);
++            Visit(tableRowStatement.Cols);
++
++            foreach (var statement in tableRowStatement.Statements)
++            {
++                Visit(statement);
++            }
++
++            return tableRowStatement;
++        }
++
+         protected internal virtual Statement VisitFromStatement(FromStatement fromStatement)
+         {
+             Visit(fromStatement.Path);
+@@ -331,6 +346,16 @@ namespace Fluid.Ast
+             return ifStatement;
+         }
+ 
++        protected internal virtual Statement VisitIfChangedStatement(IfChangedStatement ifChangedStatement)
++        {
++            foreach (var statement in ifChangedStatement.Statements)
++            {
++                Visit(statement);
++            }
++
++            return ifChangedStatement;
++        }
++
+         protected internal virtual Statement VisitIncludeStatement(IncludeStatement includeStatement)
+         {
+             Visit(includeStatement.For);
+diff --git a/Fluid/Ast/BinaryExpressions/EndsWithBinaryExpression.cs b/Fluid/Ast/BinaryExpressions/EndsWithBinaryExpression.cs
+index 61aa9a9..53bcbf6 100644
+--- a/Fluid/Ast/BinaryExpressions/EndsWithBinaryExpression.cs
++++ b/Fluid/Ast/BinaryExpressions/EndsWithBinaryExpression.cs
+@@ -16,8 +16,8 @@ namespace Fluid.Ast.BinaryExpressions
+             bool comparisonResult;
+             if (leftValue is ArrayValue)
+             {
+-                var first = await leftValue.GetValueAsync("last", context);
+-                comparisonResult = first.Equals(rightValue);
++                var last = await leftValue.GetValueAsync("last", context);
++                comparisonResult = last.Equals(rightValue);
+             }
+             else
+             {
+diff --git a/Fluid/Ast/FilterExpression.cs b/Fluid/Ast/FilterExpression.cs
+index a75cca0..76dabd8 100644
+--- a/Fluid/Ast/FilterExpression.cs
++++ b/Fluid/Ast/FilterExpression.cs
+@@ -1,4 +1,5 @@
+-﻿using Fluid.Values;
++﻿using System;
++using Fluid.Values;
+ 
+ namespace Fluid.Ast
+ {
+@@ -48,7 +49,12 @@ namespace Fluid.Ast
+ 
+             if (!context.Options.Filters.TryGetValue(Name, out var filter))
+             {
+-                // When a filter is not defined, return the input
++                // When a filter is not defined, return the input unless strict filters are enabled
++                if (context.Options.StrictFilters)
++                {
++                    throw new FluidException($"Undefined filter '{Name}'");
++                }
++
+                 return input;
+             }
+ 
+diff --git a/Fluid/Ast/IfChangedStatement.cs b/Fluid/Ast/IfChangedStatement.cs
+new file mode 100644
+index 0000000..d103baf
+--- /dev/null
++++ b/Fluid/Ast/IfChangedStatement.cs
+@@ -0,0 +1,51 @@
++using Fluid.Utils;
++using System.Text.Encodings.Web;
++
++namespace Fluid.Ast
++{
++    public sealed class IfChangedStatement : TagStatement
++    {
++        private const string IfChangedRegisterKey = "$$ifchanged$$";
++
++        public IfChangedStatement(IReadOnlyList<Statement> statements) : base(statements)
++        {
++        }
++
++        public override async ValueTask<Completion> WriteToAsync(TextWriter writer, TextEncoder encoder, TemplateContext context)
++        {
++            context.IncrementSteps();
++
++            // Get the previous value (shared across all ifchanged blocks)
++            context.AmbientValues.TryGetValue(IfChangedRegisterKey, out var previousValueObj);
++            var previousValue = previousValueObj as string;
++
++            // Render inner statements to a buffer
++            using var builder = StringBuilderPool.GetInstance();
++            using var captureWriter = new StringWriter(builder.Builder);
++            var completion = Completion.Normal;
++
++            for (var i = 0; i < Statements.Count; i++)
++            {
++                completion = await Statements[i].WriteToAsync(captureWriter, encoder, context);
++
++                if (completion != Completion.Normal)
++                {
++                    break;
++                }
++            }
++
++            var currentValue = captureWriter.ToString();
++
++            // Output only if content has changed from the last ifchanged output
++            if (!string.Equals(previousValue, currentValue, StringComparison.Ordinal))
++            {
++                context.AmbientValues[IfChangedRegisterKey] = currentValue;
++                writer.Write(currentValue);
++            }
++
++            return completion;
++        }
++
++        protected internal override Statement Accept(AstVisitor visitor) => visitor.VisitIfChangedStatement(this);
++    }
++}
+diff --git a/Fluid/Ast/IncludeStatement.cs b/Fluid/Ast/IncludeStatement.cs
+index 9c3fadc..b2f5a8c 100644
+--- a/Fluid/Ast/IncludeStatement.cs
++++ b/Fluid/Ast/IncludeStatement.cs
+@@ -31,18 +31,29 @@ namespace Fluid.Ast
+             context.IncrementSteps();
+ 
+             var relativePath = (await Path.EvaluateAsync(context)).ToStringValue();
+-
+-            if (!relativePath.EndsWith(ViewExtension, StringComparison.OrdinalIgnoreCase))
+-            {
+-                relativePath += ViewExtension;
+-            }
+-
+             var fileProvider = context.Options.FileProvider;
+ 
+-            // The file info is requested again to ensure the file hasn't changed and or was deleted
+-
++            // First, try to get the file with the exact path provided
+             var fileInfo = fileProvider.GetFileInfo(relativePath);
+ 
++            // If the file doesn't exist and a default extension is configured
++            if ((fileInfo == null || !fileInfo.Exists || fileInfo.IsDirectory) && !string.IsNullOrEmpty(context.Options.DefaultFileExtension))
++            {
++                // Check if the path already ends with the default extension
++                if (!relativePath.EndsWith(context.Options.DefaultFileExtension, StringComparison.OrdinalIgnoreCase))
++                {
++                    // Try adding the default extension
++                    var pathWithExtension = relativePath + context.Options.DefaultFileExtension;
++                    var fileInfoWithExtension = fileProvider.GetFileInfo(pathWithExtension);
++
++                    if (fileInfoWithExtension != null && fileInfoWithExtension.Exists && !fileInfoWithExtension.IsDirectory)
++                    {
++                        relativePath = pathWithExtension;
++                        fileInfo = fileInfoWithExtension;
++                    }
++                }
++            }
++
+             if (fileInfo == null || !fileInfo.Exists || fileInfo.IsDirectory)
+             {
+                 throw new FileNotFoundException(relativePath);
+@@ -60,7 +71,13 @@ namespace Fluid.Ast
+ 
+                 if (!Parser.TryParse(content, out template, out var errors))
+                 {
+-                    throw new ParseException(errors);
++                    throw TemplateParseDiagnostics.CreateException(relativePath, errors);
++                }
++
++                // Allow user to modify the template before caching (e.g., apply visitors/rewriters)
++                if (context.Options.TemplateParsed != null)
++                {
++                    template = context.Options.TemplateParsed(relativePath, template);
+                 }
+ 
+                 context.Options.TemplateCache?.SetTemplate(relativePath, fileInfo.LastModified, template);
+diff --git a/Fluid/Ast/MemberExpression.cs b/Fluid/Ast/MemberExpression.cs
+index e04d50b..ded0589 100644
+--- a/Fluid/Ast/MemberExpression.cs
++++ b/Fluid/Ast/MemberExpression.cs
+@@ -47,9 +47,16 @@ namespace Fluid.Ast
+                     // Check equality as IsNil() is also true for UndefinedValue
+                     if (context.Undefined is not null && value == UndefinedValue.Instance)
+                     {
++                        if (context.Options.StrictVariables)
++                        {
++                            throw new FluidException($"Undefined variable '{initial.Identifier}'");
++                        }
+                         return context.Undefined.Invoke(initial.Identifier);
+                     }
+-
++                    if (context.Options.StrictVariables)
++                    {
++                        throw new FluidException($"Undefined variable '{initial.Identifier}'");
++                    }
+                     return value;
+                 }
+ 
+@@ -72,6 +79,10 @@ namespace Fluid.Ast
+                 // Stop processing as soon as a member returns nothing
+                 if (value.IsNil())
+                 {
++                    if (context.Options.StrictVariables)
++                    {
++                        throw new FluidException($"Undefined variable '{_segments[i]}'");
++                    }
+                     return value;
+                 }
+             }
+diff --git a/Fluid/Ast/RenderStatement.cs b/Fluid/Ast/RenderStatement.cs
+index cc09886..45681d2 100644
+--- a/Fluid/Ast/RenderStatement.cs
++++ b/Fluid/Ast/RenderStatement.cs
+@@ -34,16 +34,29 @@ namespace Fluid.Ast
+             context.IncrementSteps();
+ 
+             var relativePath = Path;
+-
+-            if (!relativePath.EndsWith(ViewExtension, StringComparison.OrdinalIgnoreCase))
+-            {
+-                relativePath += ViewExtension;
+-            }
+-
+             var fileProvider = context.Options.FileProvider;
+ 
++            // First, try to get the file with the exact path provided
+             var fileInfo = fileProvider.GetFileInfo(relativePath);
+ 
++            // If the file doesn't exist and a default extension is configured
++            if ((fileInfo == null || !fileInfo.Exists || fileInfo.IsDirectory) && !string.IsNullOrEmpty(context.Options.DefaultFileExtension))
++            {
++                // Check if the path already ends with the default extension
++                if (!relativePath.EndsWith(context.Options.DefaultFileExtension, StringComparison.OrdinalIgnoreCase))
++                {
++                    // Try adding the default extension
++                    var pathWithExtension = relativePath + context.Options.DefaultFileExtension;
++                    var fileInfoWithExtension = fileProvider.GetFileInfo(pathWithExtension);
++
++                    if (fileInfoWithExtension != null && fileInfoWithExtension.Exists && !fileInfoWithExtension.IsDirectory)
++                    {
++                        relativePath = pathWithExtension;
++                        fileInfo = fileInfoWithExtension;
++                    }
++                }
++            }
++
+             if (fileInfo == null || !fileInfo.Exists || fileInfo.IsDirectory)
+             {
+                 throw new FileNotFoundException(relativePath);
+@@ -61,7 +74,13 @@ namespace Fluid.Ast
+ 
+                 if (!Parser.TryParse(content, out template, out var errors))
+                 {
+-                    throw new ParseException(errors);
++                    throw TemplateParseDiagnostics.CreateException(relativePath, errors);
++                }
++
++                // Allow user to modify the template before caching (e.g., apply visitors/rewriters)
++                if (context.Options.TemplateParsed != null)
++                {
++                    template = context.Options.TemplateParsed(relativePath, template);
+                 }
+ 
+                 context.Options.TemplateCache?.SetTemplate(relativePath, fileInfo.LastModified, template);
+@@ -86,11 +105,7 @@ namespace Fluid.Ast
+                     // Evaluate assign statements in the new scope if present
+                     if (AssignStatements.Count > 0)
+                     {
+-                        var length = AssignStatements.Count;
+-                        for (var i = 0; i < length; i++)
+-                        {
+-                            await AssignStatements[i].WriteToAsync(writer, encoder, context);
+-                        }
++                        await EvaluateAssignStatementsAsync(AssignStatements, context);
+                     }
+ 
+                     await template.RenderAsync(writer, encoder, context);
+@@ -109,11 +124,7 @@ namespace Fluid.Ast
+                         // Evaluate assign statements in the new scope before the loop if present
+                         if (AssignStatements.Count > 0)
+                         {
+-                            var assignLength = AssignStatements.Count;
+-                            for (var j = 0; j < assignLength; j++)
+-                            {
+-                                await AssignStatements[j].WriteToAsync(writer, encoder, context);
+-                            }
++                            await EvaluateAssignStatementsAsync(AssignStatements, context);
+                         }
+ 
+                         var length = forloop.Length = list.Count;
+@@ -150,11 +161,7 @@ namespace Fluid.Ast
+                 }
+                 else if (AssignStatements.Count > 0)
+                 {
+-                    var length = AssignStatements.Count;
+-                    for (var i = 0; i < length; i++)
+-                    {
+-                        await AssignStatements[i].WriteToAsync(writer, encoder, context);
+-                    }
++                    await EvaluateAssignStatementsAsync(AssignStatements, context);
+ 
+                     context.LocalScope = new Scope(context.RootScope);
+                     previousScope.CopyTo(context.LocalScope);
+@@ -180,6 +187,33 @@ namespace Fluid.Ast
+ 
+         protected internal override Statement Accept(AstVisitor visitor) => visitor.VisitRenderStatement(this);
+ 
++        private static async ValueTask EvaluateAssignStatementsAsync(IReadOnlyList<AssignStatement> assignStatements, TemplateContext context)
++        {
++            var length = assignStatements.Count;
++            var evaluatedValues = new KeyValuePair<string, FluidValue>[length];
++
++            for (var i = 0; i < length; i++)
++            {
++                context.IncrementSteps();
++
++                var assignStatement = assignStatements[i];
++                var value = await assignStatement.Value.EvaluateAsync(context);
++
++                if (context.Assigned != null)
++                {
++                    value = await context.Assigned.Invoke(assignStatement.Identifier, value, context);
++                }
++
++                evaluatedValues[i] = new KeyValuePair<string, FluidValue>(assignStatement.Identifier, value);
++            }
++
++            for (var i = 0; i < length; i++)
++            {
++                var entry = evaluatedValues[i];
++                context.SetValue(entry.Key, entry.Value);
++            }
++        }
++
+         private sealed record CachedTemplate(IFluidTemplate Template, string Name);
+     }
+ }
+diff --git a/Fluid/Ast/TableRowStatement.cs b/Fluid/Ast/TableRowStatement.cs
+new file mode 100644
+index 0000000..81c508e
+--- /dev/null
++++ b/Fluid/Ast/TableRowStatement.cs
+@@ -0,0 +1,185 @@
++using Fluid.Values;
++using System.Globalization;
++using System.Text.Encodings.Web;
++
++namespace Fluid.Ast
++{
++    /// <summary>
++    /// Generates HTML table rows for every item in an array.
++    /// </summary>
++    public sealed class TableRowStatement : TagStatement
++    {
++        public TableRowStatement(
++            IReadOnlyList<Statement> statements,
++            string identifier,
++            Expression source,
++            Expression limit,
++            Expression offset,
++            Expression cols
++        ) : base(statements)
++        {
++            Identifier = identifier;
++            Source = source;
++            Limit = limit;
++            Offset = offset;
++            Cols = cols;
++        }
++
++        public string Identifier { get; }
++        public Expression Source { get; }
++        public Expression Limit { get; }
++        public Expression Offset { get; }
++        public Expression Cols { get; }
++
++        public override async ValueTask<Completion> WriteToAsync(TextWriter writer, TextEncoder encoder, TemplateContext context)
++        {
++            var evaluatedSource = await Source.EvaluateAsync(context);
++
++            // Empty strings are treated as empty collections
++            if (evaluatedSource.Type == FluidValues.String && string.IsNullOrEmpty(evaluatedSource.ToStringValue()))
++            {
++                return Completion.Normal;
++            }
++
++            IReadOnlyList<FluidValue> source = evaluatedSource is ArrayValue array
++                ? array.Values
++                : evaluatedSource.Enumerate(context).ToList();
++
++            if (source.Count == 0)
++            {
++                return Completion.Normal;
++            }
++
++            // Apply options
++            var startIndex = 0;
++            if (Offset is not null)
++            {
++                startIndex = await EvaluateIntegerArgumentAsync("offset", Offset, context);
++            }
++
++            var count = Math.Max(0, source.Count - startIndex);
++
++            if (Limit is not null)
++            {
++                var limit = await EvaluateIntegerArgumentAsync("limit", Limit, context);
++                if (limit >= 0)
++                {
++                    count = Math.Min(count, limit);
++                }
++            }
++
++            if (count == 0)
++            {
++                return Completion.Normal;
++            }
++
++            // Determine number of columns (defaults to total items if not specified)
++            var cols = count;
++            if (Cols is not null)
++            {
++                cols = await EvaluateIntegerArgumentAsync("cols", Cols, context);
++                if (cols <= 0)
++                {
++                    cols = count;
++                }
++            }
++
++            context.EnterForLoopScope();
++
++            try
++            {
++                var tablerowloop = new TableRowLoopValue(count, cols);
++                context.LocalScope.SetOwnValue("tablerowloop", tablerowloop);
++
++                // Output first row opening
++                writer.Write("<tr class=\"row1\">\n");
++
++                for (var iteration = 0; iteration < count; iteration++)
++                {
++                    context.IncrementSteps();
++
++                    var itemIndex = startIndex + iteration;
++                    var item = source[itemIndex];
++
++                    context.LocalScope.SetOwnValue(Identifier, item);
++
++                    // Output cell opening tag
++                    writer.Write("<td class=\"col");
++                    writer.Write(tablerowloop.Col.ToString(CultureInfo.InvariantCulture));
++                    writer.Write("\">");
++
++                    var completion = Completion.Normal;
++
++                    for (var index = 0; index < Statements.Count; index++)
++                    {
++                        var statement = Statements[index];
++                        completion = await statement.WriteToAsync(writer, encoder, context);
++
++                        if (completion != Completion.Normal)
++                        {
++                            break;
++                        }
++                    }
++
++                    // Output cell closing tag
++                    writer.Write("</td>");
++
++                    if (completion == Completion.Break)
++                    {
++                        break;
++                    }
++
++                    // Handle row transitions
++                    if (tablerowloop.ColLast && !tablerowloop.Last)
++                    {
++                        writer.Write("</tr>\n<tr class=\"row");
++                        writer.Write((tablerowloop.Row + 1).ToString(CultureInfo.InvariantCulture));
++                        writer.Write("\">");
++                    }
++
++                    tablerowloop.Increment();
++
++                    if (completion == Completion.Continue)
++                    {
++                        continue;
++                    }
++                }
++
++                // Output final row closing
++                writer.Write("</tr>\n");
++            }
++            finally
++            {
++                context.ReleaseScope();
++            }
++
++            return Completion.Normal;
++        }
++
++        private static async ValueTask<int> EvaluateIntegerArgumentAsync(string name, Expression expression, TemplateContext context)
++        {
++            var value = await expression.EvaluateAsync(context);
++
++            if (value.Type == FluidValues.Number)
++            {
++                // Use (int) cast to truncate toward zero like Ruby's to_i
++                return (int)value.ToNumberValue();
++            }
++
++            if (value.Type == FluidValues.String)
++            {
++                var s = value.ToStringValue().Trim();
++                if (int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
++                {
++                    return parsed;
++                }
++
++                throw new FluidException($"tablerow: {name} is not a number");
++            }
++
++            throw new FluidException($"tablerow: {name} must be a number");
++        }
++
++        protected internal override Statement Accept(AstVisitor visitor) => visitor.VisitTableRowStatement(this);
++    }
++}
+diff --git a/Fluid/DefaultMemberAccessStrategy.cs b/Fluid/DefaultMemberAccessStrategy.cs
+index 47bfd30..01b1291 100644
+--- a/Fluid/DefaultMemberAccessStrategy.cs
++++ b/Fluid/DefaultMemberAccessStrategy.cs
+@@ -1,5 +1,6 @@
+ ﻿using System.Reflection;
+ using System.Runtime.CompilerServices;
++using System.ComponentModel;
+ 
+ namespace Fluid
+ {
+@@ -11,6 +12,51 @@ namespace Fluid
+ 
+         private Dictionary<Key, IMemberAccessor> _map = new();
+         private bool _hasAllAccessors;
++        private volatile Dictionary<Type, Dictionary<string, IMemberAccessor>> _generatedAccessors = new();
++
++        /// <summary>
++        /// Registers an accessor emitted by the Fluid source generator.
++        /// </summary>
++        [EditorBrowsable(EditorBrowsableState.Never)]
++        public static void RegisterSourceGeneratedAccessor(Type type, IMemberAccessor accessor, params string[] memberNames)
++            => GeneratedMemberAccessorRegistry.Register(type, accessor, memberNames);
++
++        internal override void RegisterGeneratedAccessor(Type type)
++        {
++            // Derived strategies retain their own member resolution behavior.
++            if (GetType() != typeof(DefaultMemberAccessStrategy))
++            {
++                return;
++            }
++
++            var accessors = GeneratedMemberAccessorRegistry.GetAccessors(type);
++            if (accessors is null ||
++                (_generatedAccessors.TryGetValue(type, out var existing) && ReferenceEquals(existing, accessors)))
++            {
++                return;
++            }
++
++            lock (_synLock)
++            {
++                _generatedAccessors = new Dictionary<Type, Dictionary<string, IMemberAccessor>>(_generatedAccessors)
++                {
++                    [type] = accessors
++                };
++            }
++        }
++
++        internal override IMemberAccessor GetModelAccessor(Type type, string name)
++        {
++            // The 2.x reflection fallback uses ordinal names, independently of IgnoreCasing.
++            if (MemberNameStrategy == MemberNameStrategies.Default &&
++                _generatedAccessors.TryGetValue(type, out var accessors) &&
++                accessors.TryGetValue(name, out var accessor))
++            {
++                return accessor;
++            }
++
++            return base.GetModelAccessor(type, name);
++        }
+ 
+         public override IMemberAccessor GetAccessor(Type type, string name)
+         {
+diff --git a/Fluid/FilterArguments.cs b/Fluid/FilterArguments.cs
+index a8080ed..900a281 100644
+--- a/Fluid/FilterArguments.cs
++++ b/Fluid/FilterArguments.cs
+@@ -81,6 +81,11 @@ namespace Fluid
+ 
+         internal object[] ValuesToObjectArray()
+         {
++            if (_positional == null || _positional.Count == 0)
++            {
++                return Array.Empty<object>();
++            }
++
+             var array = new object[_positional.Count];
+             for (var i = 0; i < array.Length; ++i)
+             {
+diff --git a/Fluid/Filters/ArrayFilters.cs b/Fluid/Filters/ArrayFilters.cs
+index bfe2a63..2742598 100644
+--- a/Fluid/Filters/ArrayFilters.cs
++++ b/Fluid/Filters/ArrayFilters.cs
+@@ -88,18 +88,30 @@ namespace Fluid.Filters
+ 
+         public static async ValueTask<FluidValue> Map(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            if (input.Type != FluidValues.Array)
++            var member = arguments.At(0);
++
++            if (member.IsNil())
+             {
+-                return input;
++                return ArrayValue.Empty;
+             }
+ 
+-            var member = arguments.At(0).ToStringValue();
++            if (input.IsNil())
++            {
++                return ArrayValue.Empty;
++            }
+ 
+             var list = new List<FluidValue>();
+ 
+-            foreach (var item in input.Enumerate(context))
++            if (input.Type == FluidValues.Array)
+             {
+-                list.Add(await item.GetValueAsync(member, context));
++                foreach (var item in input.Enumerate(context))
++                {
++                    list.Add(await item.GetIndexAsync(member, context));
++                }
++            }
++            else
++            {
++                list.Add(await input.GetIndexAsync(member, context));
+             }
+ 
+             return new ArrayValue(list);
+@@ -146,19 +158,28 @@ namespace Fluid.Filters
+ 
+             // Second argument is the value to match, or 'true' if none is defined
+             var targetValue = arguments.At(1);
+-            if (targetValue.IsNil()) 
+-            { 
+-                targetValue = BooleanValue.True; 
+-            }
+ 
+-            var list = new List<FluidValue>();
++            List<FluidValue> list = null;
+ 
+             foreach (var item in input.Enumerate(context))
+             {
+                 var itemValue = await item.GetValueAsync(member, context);
+ 
+-                if (targetValue.Equals(itemValue))
++                var match = false;
++
++                // If not target value is defined, check truthiness of item
++                if (targetValue.IsNil()) 
++                { 
++                    match = itemValue.ToBooleanValue(); 
++                }
++                else if (targetValue.Equals(itemValue))
++                {
++                    match = true;
++                }
++
++                if (match)
+                 {
++                    list ??= [];
+                     list.Add(item);
+                 }
+             }
+diff --git a/Fluid/Filters/MiscFilters.cs b/Fluid/Filters/MiscFilters.cs
+index f319654..f600cfc 100644
+--- a/Fluid/Filters/MiscFilters.cs
++++ b/Fluid/Filters/MiscFilters.cs
+@@ -6,7 +6,6 @@ using System.Net;
+ using System.Security.Cryptography;
+ using System.Text;
+ using System.Text.Json;
+-using TimeZoneConverter;
+ 
+ namespace Fluid.Filters
+ {
+@@ -99,7 +98,7 @@ namespace Fluid.Filters
+                 {
+                     if (IsCapitalLetter(currentChar))
+                     {
+-                        if (result[^1] != KebabCaseSeparator && !char.IsDigit(lookAheadChar))
++                        if (result.Length != 0 && result[^1] != KebabCaseSeparator && !char.IsDigit(lookAheadChar))
+                         {
+                             result.Append(KebabCaseSeparator);
+                         }
+@@ -310,12 +309,12 @@ namespace Fluid.Filters
+ 
+         public static ValueTask<FluidValue> Escape(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(WebUtility.HtmlEncode(input.ToStringValue()));
++            return new StringValue(WebUtility.HtmlEncode(input.ToStringValue()), encode: false);
+         }
+ 
+         public static ValueTask<FluidValue> EscapeOnce(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(WebUtility.HtmlEncode(WebUtility.HtmlDecode(input.ToStringValue())));
++            return new StringValue(WebUtility.HtmlEncode(WebUtility.HtmlDecode(input.ToStringValue())), encode: false);
+         }
+ 
+         public static ValueTask<FluidValue> ChangeTimeZone(FluidValue input, FilterArguments arguments, TemplateContext context)
+@@ -338,9 +337,20 @@ namespace Fluid.Filters
+             {
+                 timeZoneInfo = context.TimeZone;
+             }
+-            else if (!TZConvert.TryGetTimeZoneInfo(timeZone, out timeZoneInfo))
++            else
+             {
+-                return new DateTimeValue(value);
++                try
++                {
++                    timeZoneInfo = context.Options.TimeZoneResolver(timeZone);
++                }
++                catch (TimeZoneNotFoundException)
++                {
++                    return new DateTimeValue(value);
++                }
++                catch (InvalidTimeZoneException)
++                {
++                    return new DateTimeValue(value);
++                }
+             }
+ 
+             var result = TimeZoneInfo.ConvertTime(value, timeZoneInfo);
+diff --git a/Fluid/Filters/MoneyFilters.cs b/Fluid/Filters/MoneyFilters.cs
+new file mode 100644
+index 0000000..e32b90d
+--- /dev/null
++++ b/Fluid/Filters/MoneyFilters.cs
+@@ -0,0 +1,242 @@
++using Fluid.Utils;
++using Fluid.Values;
++using System.Collections.Concurrent;
++using System.Globalization;
++using System.Text;
++
++namespace Fluid.Filters
++{
++    /// <summary>
++    /// Implements the Shopify money filters. They are not registered by default, use
++    /// <see cref="WithMoneyFilters"/> to add them to a <see cref="FilterCollection"/>.
++    /// </summary>
++    public static class MoneyFilters
++    {
++        private const string FallbackCurrency = "USD";
++
++        private static readonly ConcurrentDictionary<string, string> _cultureCurrencies = new(StringComparer.Ordinal);
++
++        private enum MoneyStyle
++        {
++            Money,
++            WithCurrency,
++            WithoutCurrency,
++            WithoutTrailingZeros,
++        }
++
++        /// <summary>
++        /// Registers the <c>money</c>, <c>money_with_currency</c>, <c>money_without_currency</c>
++        /// and <c>money_without_trailing_zeros</c> filters.
++        /// </summary>
++        public static FilterCollection WithMoneyFilters(this FilterCollection filters)
++        {
++            if (filters is null)
++            {
++                ExceptionHelper.ThrowArgumentNullException(nameof(filters));
++            }
++
++            filters.AddFilter("money", Money);
++            filters.AddFilter("money_with_currency", MoneyWithCurrency);
++            filters.AddFilter("money_without_currency", MoneyWithoutCurrency);
++            filters.AddFilter("money_without_trailing_zeros", MoneyWithoutTrailingZeros);
++
++            return filters;
++        }
++
++        /// <summary>
++        /// Formats an amount with its currency symbol, e.g. <c>$10.00</c>.
++        /// </summary>
++        public static ValueTask<FluidValue> Money(FluidValue input, FilterArguments arguments, TemplateContext context)
++        {
++            return Format(input, arguments, context, "money", MoneyStyle.Money);
++        }
++
++        /// <summary>
++        /// Formats an amount with its currency symbol and its currency code, e.g. <c>$10.00 USD</c>.
++        /// </summary>
++        public static ValueTask<FluidValue> MoneyWithCurrency(FluidValue input, FilterArguments arguments, TemplateContext context)
++        {
++            return Format(input, arguments, context, "money_with_currency", MoneyStyle.WithCurrency);
++        }
++
++        /// <summary>
++        /// Formats an amount without its currency symbol, e.g. <c>10.00</c>.
++        /// </summary>
++        public static ValueTask<FluidValue> MoneyWithoutCurrency(FluidValue input, FilterArguments arguments, TemplateContext context)
++        {
++            return Format(input, arguments, context, "money_without_currency", MoneyStyle.WithoutCurrency);
++        }
++
++        /// <summary>
++        /// Formats an amount with its currency symbol, omitting the decimal separator and the
++        /// decimal digits when they are all zeros, e.g. <c>$10</c>.
++        /// </summary>
++        public static ValueTask<FluidValue> MoneyWithoutTrailingZeros(FluidValue input, FilterArguments arguments, TemplateContext context)
++        {
++            return Format(input, arguments, context, "money_without_trailing_zeros", MoneyStyle.WithoutTrailingZeros);
++        }
++
++        private static StringValue Format(FluidValue input, FilterArguments arguments, TemplateContext context, string filterName, MoneyStyle style)
++        {
++            if (arguments.Count > 1)
++            {
++                throw new FluidException($"Filter '{filterName}' expects at most one argument.");
++            }
++
++            if (input == null || input.IsNil() || input.Type == FluidValues.Blank || input.Type == FluidValues.Empty)
++            {
++                return StringValue.Empty;
++            }
++
++            var options = context.MoneyOptions ?? TemplateOptions.Default.MoneyOptions;
++            var culture = context.CultureInfo ?? CultureInfo.InvariantCulture;
++
++            var amount = input.ToNumberValue();
++
++            if (options.AmountsInCents)
++            {
++                amount /= 100M;
++            }
++
++            var currency = ResolveCurrency(arguments, options, culture);
++            var numberFormat = options.GetNumberFormat(culture, currency);
++
++            switch (style)
++            {
++                case MoneyStyle.WithoutCurrency:
++                    // The amount is rendered on its own, the configured formats always contain a currency symbol.
++                    return new StringValue(Round(amount, currency.DecimalDigits).ToString("N", numberFormat));
++
++                case MoneyStyle.WithoutTrailingZeros:
++                    var rounded = Round(amount, currency.DecimalDigits);
++                    var noDecimals = rounded % 1M == 0M;
++                    return new StringValue(FormatAmount(rounded, currency, numberFormat, options.ParsedMoneyFormat, noDecimals));
++
++                case MoneyStyle.WithCurrency:
++                    return new StringValue(FormatWithCurrency(amount, currency, numberFormat, options));
++
++                default:
++                    return new StringValue(FormatAmount(amount, currency, numberFormat, options.ParsedMoneyFormat, noDecimals: false));
++            }
++        }
++
++        private static string FormatWithCurrency(decimal amount, MoneyCurrency currency, NumberFormatInfo numberFormat, MoneyOptions options)
++        {
++            var template = options.ParsedMoneyWithCurrencyFormat;
++
++            if (template != null)
++            {
++                return Render(template, amount, currency, noDecimals: false);
++            }
++
++            // No dedicated format: append the currency code to the regular money format.
++            var money = FormatAmount(amount, currency, numberFormat, options.ParsedMoneyFormat, noDecimals: false);
++
++            var builder = new ValueStringBuilder(stackalloc char[64]);
++            builder.Append(money);
++            builder.Append(' ');
++            builder.Append(currency.Code);
++
++            return builder.ToString();
++        }
++
++        private static string FormatAmount(decimal amount, MoneyCurrency currency, NumberFormatInfo numberFormat, MoneyFormatTemplate template, bool noDecimals)
++        {
++            if (template != null)
++            {
++                return Render(template, amount, currency, noDecimals);
++            }
++
++            var digits = noDecimals ? 0 : currency.DecimalDigits;
++
++            return Round(amount, digits).ToString(noDecimals ? "C0" : "C", numberFormat);
++        }
++
++        private static string Render(MoneyFormatTemplate template, decimal amount, MoneyCurrency currency, bool noDecimals)
++        {
++            var builder = new ValueStringBuilder(stackalloc char[64]);
++            template.Render(ref builder, amount, currency, noDecimals);
++
++            return builder.ToString();
++        }
++
++        private static decimal Round(decimal amount, int digits)
++        {
++            // Shopify rounds half up, whereas .NET rounds half to even by default.
++            return Math.Round(amount, digits, MidpointRounding.AwayFromZero);
++        }
++
++        private static MoneyCurrency ResolveCurrency(FilterArguments arguments, MoneyOptions options, CultureInfo culture)
++        {
++            var argument = arguments["currency"];
++
++            if (argument.IsNil())
++            {
++                argument = arguments.At(0);
++            }
++
++            var code = argument.IsNil() ? null : argument.ToStringValue();
++
++            if (string.IsNullOrEmpty(code))
++            {
++                code = options.Currency;
++            }
++
++            if (string.IsNullOrEmpty(code))
++            {
++                code = GetCultureCurrency(culture);
++            }
++
++            if (options.Currencies.TryGetValue(code, out var currency))
++            {
++                return currency;
++            }
++
++            // An unknown currency is rendered with its code as the symbol.
++            return new MoneyCurrency(code, code, culture.NumberFormat.CurrencyDecimalDigits);
++        }
++
++        private static string GetCultureCurrency(CultureInfo culture)
++        {
++            var name = culture.Name;
++
++            if (string.IsNullOrEmpty(name))
++            {
++                // The invariant culture has no region, and its currency symbol is the generic '¤' sign.
++                return FallbackCurrency;
++            }
++
++            if (_cultureCurrencies.TryGetValue(name, out var code))
++            {
++                return code;
++            }
++
++            code = FindCultureCurrency(culture);
++            _cultureCurrencies[name] = code;
++
++            return code;
++        }
++
++        private static string FindCultureCurrency(CultureInfo culture)
++        {
++            try
++            {
++                return new RegionInfo(culture.Name).ISOCurrencySymbol;
++            }
++            catch (ArgumentException)
++            {
++                // Neutral cultures like 'de' have no region, resolve the specific culture first.
++            }
++
++            try
++            {
++                return new RegionInfo(CultureInfo.CreateSpecificCulture(culture.Name).Name).ISOCurrencySymbol;
++            }
++            catch (ArgumentException)
++            {
++                // CultureNotFoundException derives from ArgumentException.
++                return FallbackCurrency;
++            }
++        }
++    }
++}
+diff --git a/Fluid/Filters/StringFilters.cs b/Fluid/Filters/StringFilters.cs
+index 5fc72d6..b28ac45 100644
+--- a/Fluid/Filters/StringFilters.cs
++++ b/Fluid/Filters/StringFilters.cs
+@@ -8,6 +8,13 @@ namespace Fluid.Filters
+         private static readonly StringValue Ellipsis = new StringValue(EllipsisString);
+         private static readonly NumberValue DefaultTruncateLength = NumberValue.Create(50);
+ 
++        private static StringValue CreateStringValue(string value, FluidValue input)
++        {
++            return input is StringValue stringValue
++                ? new StringValue(value, stringValue.Encode)
++                : new StringValue(value);
++        }
++
+         public static FilterCollection WithStringFilters(this FilterCollection filters)
+         {
+             filters.AddFilter("append", Append);
+@@ -36,48 +43,46 @@ namespace Fluid.Filters
+ 
+         public static ValueTask<FluidValue> Append(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(input.ToStringValue() + arguments.At(0).ToStringValue());
++            return CreateStringValue(input.ToStringValue() + arguments.At(0).ToStringValue(), input);
+         }
+ 
+         public static ValueTask<FluidValue> Capitalize(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+             var source = input.ToStringValue().ToCharArray();
+ 
+-            for (var i = 0; i < source.Length; i++)
++            if (source.Length > 0 && char.IsLetter(source[0]))
+             {
+-                char c;
+-                if (i == 0 || char.IsWhiteSpace(c = source[i - 1]) || c == '-' || c == '.')
+-                {
+-                    source[i] = char.ToUpper(source[i], context.CultureInfo);
+-                }
++                source[0] = char.ToUpper(source[0], context.CultureInfo);
+             }
+ 
+-            return new StringValue(new string(source));
++            return CreateStringValue(new string(source), input);
+         }
+ 
+         public static ValueTask<FluidValue> Downcase(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(input.ToStringValue().ToLower(context.CultureInfo));
++            return CreateStringValue(input.ToStringValue().ToLower(context.CultureInfo), input);
+         }
+ 
+         public static ValueTask<FluidValue> LStrip(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(input.ToStringValue().TrimStart());
++            return CreateStringValue(input.ToStringValue().TrimStart(), input);
+         }
+ 
+         public static ValueTask<FluidValue> RStrip(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(input.ToStringValue().TrimEnd());
++            return CreateStringValue(input.ToStringValue().TrimEnd(), input);
+         }
+ 
+         public static ValueTask<FluidValue> NewLineToBr(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(input.ToStringValue().Replace("\r\n", "<br />").Replace("\n", "<br />"));
++            return CreateStringValue(input.ToStringValue()
++                .Replace("\r\n", "<br />")
++                .Replace("\n", "<br />"), input);
+         }
+ 
+         public static ValueTask<FluidValue> Prepend(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(arguments.At(0).ToStringValue() + input.ToStringValue());
++            return CreateStringValue(arguments.At(0).ToStringValue() + input.ToStringValue(), input);
+         }
+ 
+         public static ValueTask<FluidValue> RemoveFirst(FluidValue input, FilterArguments arguments, TemplateContext context)
+@@ -89,7 +94,7 @@ namespace Fluid.Filters
+ 
+             if (index != -1)
+             {
+-                return new StringValue(value.Remove(index, remove.Length));
++                return CreateStringValue(value.Remove(index, remove.Length), input);
+             }
+ 
+             return input;
+@@ -101,10 +106,10 @@ namespace Fluid.Filters
+ 
+             if (String.IsNullOrEmpty(argument))
+             {
+-                return new StringValue(input.ToStringValue());
++                return CreateStringValue(input.ToStringValue(), input);
+             }
+ 
+-            return new StringValue(input.ToStringValue().Replace(argument, ""));
++            return CreateStringValue(input.ToStringValue().Replace(argument, ""), input);
+         }
+ 
+         public static ValueTask<FluidValue> RemoveLast(FluidValue input, FilterArguments arguments, TemplateContext context)
+@@ -116,7 +121,7 @@ namespace Fluid.Filters
+ 
+             if (index != -1)
+             {
+-                return new StringValue(value.Remove(index, remove.Length));
++                return CreateStringValue(value.Remove(index, remove.Length), input);
+             }
+ 
+             return input;
+@@ -143,12 +148,14 @@ namespace Fluid.Filters
+ #else
+             var concat = string.Concat(value.Substring(0, index), arguments.At(1).ToStringValue(), value.Substring(index + remove.Length));
+ #endif
+-            return new StringValue(concat);
++            return CreateStringValue(concat, input);
+         }
+ 
+         public static ValueTask<FluidValue> Replace(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(input.ToStringValue().Replace(arguments.At(0).ToStringValue(), arguments.At(1).ToStringValue()));
++            return CreateStringValue(
++                input.ToStringValue().Replace(arguments.At(0).ToStringValue(), arguments.At(1).ToStringValue()),
++                input);
+         }
+ 
+         public static ValueTask<FluidValue> ReplaceLast(FluidValue input, FilterArguments arguments, TemplateContext context)
+@@ -172,7 +179,7 @@ namespace Fluid.Filters
+ #else
+             var concat = string.Concat(value.Substring(0, index), arguments.At(1).ToStringValue(), value.Substring(index + remove.Length));
+ #endif
+-            return new StringValue(concat);
++            return CreateStringValue(concat, input);
+         }
+ 
+         public static ValueTask<FluidValue> Slice(FluidValue input, FilterArguments arguments, TemplateContext context)
+@@ -204,14 +211,13 @@ namespace Fluid.Filters
+ 
+                 var sourceLength = sourceArray.Count;
+ 
+-                if (requestedStartIndex < 0 && Math.Abs(requestedStartIndex) > sourceLength)
++                if (requestedStartIndex < -sourceLength)
+                 {
+                     return ArrayValue.Empty;
+                 }
+ 
+                 var startIndex = requestedStartIndex < 0 ? Math.Max(sourceLength + requestedStartIndex, 0) : Math.Min(requestedStartIndex, sourceLength);
+-                var length = requestedLength > sourceLength ? sourceLength : requestedLength;
+-                length = startIndex > 0 && length + startIndex > sourceLength ? length - startIndex : length;
++                var length = Math.Min(requestedLength, sourceLength - startIndex);
+ 
+                 return new ArrayValue(sourceArray.Skip(startIndex).Take(length).ToArray());
+             }
+@@ -226,7 +232,7 @@ namespace Fluid.Filters
+ 
+                 var sourceStringLength = sourceString.Length;
+ 
+-                if (requestedStartIndex < 0 && Math.Abs(requestedStartIndex) > sourceStringLength)
++                if (requestedStartIndex < -sourceStringLength)
+                 {
+                     return BlankValue.Instance;
+                 }
+@@ -236,7 +242,7 @@ namespace Fluid.Filters
+                     ? sourceStringLength - startIndex
+                     : requestedLength;
+ 
+-                return new StringValue(sourceString.Substring(startIndex, length));
++                return CreateStringValue(sourceString.Substring(startIndex, length), input);
+             }
+         }
+ 
+@@ -272,7 +278,7 @@ namespace Fluid.Filters
+ 
+         public static ValueTask<FluidValue> Strip(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(input.ToStringValue().Trim());
++            return CreateStringValue(input.ToStringValue().Trim(), input);
+         }
+ 
+         public static ValueTask<FluidValue> StripNewLines(FluidValue input, FilterArguments arguments, TemplateContext context)
+@@ -288,7 +294,7 @@ namespace Fluid.Filters
+                 result = result.Replace("\n", "");
+             }
+ 
+-            return new StringValue(result);
++            return CreateStringValue(result, input);
+         }
+ 
+         public static ValueTask<FluidValue> Truncate(FluidValue input, FilterArguments arguments, TemplateContext context)
+@@ -321,7 +327,7 @@ namespace Fluid.Filters
+ #else
+             var concat = string.Concat(inputStr.Substring(0, l), ellipsisStr);
+ #endif
+-            return new StringValue(concat);
++            return CreateStringValue(concat, input);
+         }
+ 
+         public static ValueTask<FluidValue> TruncateWords(FluidValue input, FilterArguments arguments, TemplateContext context)
+@@ -355,12 +361,12 @@ namespace Fluid.Filters
+                 chunks[^1] += ellipsis;
+             }
+ 
+-            return new StringValue(string.Join(" ", chunks));
++            return CreateStringValue(string.Join(" ", chunks), input);
+         }
+ 
+         public static ValueTask<FluidValue> Upcase(FluidValue input, FilterArguments arguments, TemplateContext context)
+         {
+-            return new StringValue(input.ToStringValue().ToUpper(context.CultureInfo));
++            return CreateStringValue(input.ToStringValue().ToUpper(context.CultureInfo), input);
+         }
+     }
+ }
+diff --git a/Fluid/Fluid.csproj b/Fluid/Fluid.csproj
+index 1007523..fada597 100644
+--- a/Fluid/Fluid.csproj
++++ b/Fluid/Fluid.csproj
+@@ -1,7 +1,7 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFrameworks>netstandard2.0;net8.0;net9.0</TargetFrameworks>
++    <TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0</TargetFrameworks>
+     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+     <LangVersion>latest</LangVersion>
+     <IsPackable>true</IsPackable>
+@@ -51,6 +51,9 @@
+   <ItemGroup Condition="'$(TargetFramework)'=='net9.0'">
+   </ItemGroup>
+ 
++  <ItemGroup Condition="'$(TargetFramework)'=='net10.0'">
++  </ItemGroup>
++
+   <PropertyGroup>
+     <PackageReadmeFile>README.md</PackageReadmeFile>
+   </PropertyGroup>
+diff --git a/Fluid/FluidException.cs b/Fluid/FluidException.cs
+new file mode 100644
+index 0000000..bfd4b4d
+--- /dev/null
++++ b/Fluid/FluidException.cs
+@@ -0,0 +1,18 @@
++using System;
++
++namespace Fluid
++{
++    /// <summary>
++    /// Represents errors that occur during Fluid template parsing or rendering.
++    /// </summary>
++    public class FluidException : Exception
++    {
++        public FluidException() { }
++
++        /// <inheritdoc/>
++        public FluidException(string message) : base(message) { }
++
++        /// <inheritdoc/>
++        public FluidException(string message, Exception innerException) : base(message, innerException) { }
++    }
++}
+diff --git a/Fluid/FluidParser.cs b/Fluid/FluidParser.cs
+index 28b0716..ef402d6 100644
+--- a/Fluid/FluidParser.cs
++++ b/Fluid/FluidParser.cs
+@@ -78,6 +78,7 @@ namespace Fluid
+ 
+         protected static readonly LiteralExpression EmptyKeyword = new LiteralExpression(EmptyValue.Instance);
+         protected static readonly LiteralExpression BlankKeyword = new LiteralExpression(BlankValue.Instance);
++        protected static readonly LiteralExpression NilKeyword = new LiteralExpression(NilValue.Instance);
+         protected static readonly LiteralExpression TrueKeyword = new LiteralExpression(BooleanValue.True);
+         protected static readonly LiteralExpression FalseKeyword = new LiteralExpression(BooleanValue.False);
+ 
+@@ -163,6 +164,8 @@ namespace Fluid
+                         {
+                             case "empty": return EmptyKeyword;
+                             case "blank": return BlankKeyword;
++                            case "nil": return NilKeyword; // Both nil and null are supported for convenience
++                            case "null": return NilKeyword;
+                             case "true": return TrueKeyword;
+                             case "false": return FalseKeyword;
+                         }
+@@ -342,6 +345,14 @@ namespace Fluid
+                         ;
+             CycleTag.Name = "CycleTag";
+ 
++            var IfChangedTag = TagEnd
++                        .And(AnyTagsList)
++                        .AndSkip(CreateTag("endifchanged").ElseError($"'{{% endifchanged %}}' was expected"))
++                        .Then<Statement>(x => new IfChangedStatement(x.Item2))
++                        .ElseError("Invalid 'ifchanged' tag")
++                        ;
++            IfChangedTag.Name = "IfChangedTag";
++
+             var DecrementTag = ZeroOrOne(Identifier).AndSkip(TagEnd)
+                         .Then<Statement>(x => new DecrementStatement(x))
+                         .ElseError("Invalid 'decrement' tag")
+@@ -487,6 +498,49 @@ namespace Fluid
+                         ).ElseError("Invalid 'for' tag");
+             ForTag.Name = "ForTag";
+ 
++            var TableRowTag = OneOf(
++                            Identifier
++                            .AndSkip(Terms.Text("in"))
++                            .And(Member)
++                            .And(ZeroOrMany(OneOf(
++                                Terms.Text("cols").SkipAnd(Colon).SkipAnd(Primary).Then(x => new TableRowModifier { IsCols = true, Value = x }),
++                                Terms.Text("limit").SkipAnd(Colon).SkipAnd(Primary).Then(x => new TableRowModifier { IsLimit = true, Value = x }),
++                                Terms.Text("offset").SkipAnd(Colon).SkipAnd(Primary).Then(x => new TableRowModifier { IsOffset = true, Value = x })
++                                )))
++                            .AndSkip(TagEnd)
++                            .And(AnyTagsList)
++                            .AndSkip(CreateTag("endtablerow").ElseError($"'{{% endtablerow %}}' was expected"))
++                            .Then<Statement>(x =>
++                            {
++                                var identifier = x.Item1;
++                                var member = x.Item2;
++                                var statements = x.Item4;
++                                var (colsResult, limitResult, offsetResult) = ReadTableRowStatementConfiguration(x.Item3);
++                                return new TableRowStatement(statements, identifier, member, limitResult, offsetResult, colsResult);
++                            }),
++
++                            Identifier
++                            .AndSkip(Terms.Text("in"))
++                            .And(Range)
++                            .And(ZeroOrMany(OneOf(
++                                Terms.Text("cols").SkipAnd(Colon).SkipAnd(Primary).Then(x => new TableRowModifier { IsCols = true, Value = x }),
++                                Terms.Text("limit").SkipAnd(Colon).SkipAnd(Primary).Then(x => new TableRowModifier { IsLimit = true, Value = x }),
++                                Terms.Text("offset").SkipAnd(Colon).SkipAnd(Primary).Then(x => new TableRowModifier { IsOffset = true, Value = x })
++                                )))
++                            .AndSkip(TagEnd)
++                            .And(AnyTagsList)
++                            .AndSkip(CreateTag("endtablerow").ElseError($"'{{% endtablerow %}}' was expected"))
++                            .Then<Statement>(x =>
++                            {
++                                var identifier = x.Item1;
++                                var range = x.Item2;
++                                var statements = x.Item4;
++                                var (colsResult, limitResult, offsetResult) = ReadTableRowStatementConfiguration(x.Item3);
++                                return new TableRowStatement(statements, identifier, range, limitResult, offsetResult, colsResult);
++                            })
++                        ).ElseError("Invalid 'tablerow' tag");
++            TableRowTag.Name = "TableRowTag";
++
+             var LiquidTag = Literals.WhiteSpace(true) // {% liquid %} can start with new lines
+                 .Then((context, x) => { ((FluidParseContext)context).InsideLiquidTag = true; return x; })
+                 .SkipAnd(OneOrMany(OneOf(
+@@ -523,6 +577,7 @@ namespace Fluid
+             RegisteredTags["capture"] = CaptureTag;
+             RegisteredTags["cycle"] = CycleTag;
+             RegisteredTags["decrement"] = DecrementTag;
++            RegisteredTags["ifchanged"] = IfChangedTag;
+             RegisteredTags["include"] = IncludeTag;
+             RegisteredTags["render"] = RenderTag;
+             RegisteredTags["increment"] = IncrementTag;
+@@ -532,6 +587,7 @@ namespace Fluid
+             RegisteredTags["unless"] = UnlessTag;
+             RegisteredTags["case"] = CaseTag;
+             RegisteredTags["for"] = ForTag;
++            RegisteredTags["tablerow"] = TableRowTag;
+             RegisteredTags["liquid"] = LiquidTag;
+             RegisteredTags["echo"] = EchoTag;
+ 
+@@ -578,6 +634,44 @@ namespace Fluid
+                 return ReadFromList(modifiers);
+             }
+ 
++            [MethodImpl(MethodImplOptions.AggressiveInlining)]
++            static (Expression colsResult, Expression limitResult, Expression offsetResult) ReadTableRowStatementConfiguration(IReadOnlyList<TableRowModifier> modifiers)
++            {
++                if (modifiers.Count == 0)
++                {
++                    return (null, null, null);
++                }
++
++                static (Expression colsResult, Expression limitResult, Expression offsetResult) ReadFromList(IReadOnlyList<TableRowModifier> modifiers)
++                {
++                    Expression colsResult = null;
++                    Expression limitResult = null;
++                    Expression offsetResult = null;
++                    for (var i = modifiers.Count - 1; i > -1; --i)
++                    {
++                        var l = modifiers[i];
++                        if (l.IsCols && colsResult is null)
++                        {
++                            colsResult = l.Value;
++                        }
++
++                        if (l.IsLimit && limitResult is null)
++                        {
++                            limitResult = l.Value;
++                        }
++
++                        if (l.IsOffset && offsetResult is null)
++                        {
++                            offsetResult = l.Value;
++                        }
++                    }
++
++                    return (colsResult, limitResult, offsetResult);
++                }
++
++                return ReadFromList(modifiers);
++            }
++
+             var AnyTags = TagStart.SkipAnd(OneOf(
+                 Terms.Char('#').Then(x => "#"),
+                 Identifier.ElseError(ErrorMessages.IdentifierAfterTagStart)
+diff --git a/Fluid/FunctionArguments.cs b/Fluid/FunctionArguments.cs
+index e72ab93..1b17efd 100644
+--- a/Fluid/FunctionArguments.cs
++++ b/Fluid/FunctionArguments.cs
+@@ -80,6 +80,11 @@ namespace Fluid
+ 
+         internal object[] ValuesToObjectArray()
+         {
++            if (_positional == null || _positional.Count == 0)
++            {
++                return Array.Empty<object>();
++            }
++
+             var array = new object[_positional.Count];
+             for (var i = 0; i < array.Length; ++i)
+             {
+diff --git a/Fluid/GeneratedMemberAccessorRegistry.cs b/Fluid/GeneratedMemberAccessorRegistry.cs
+new file mode 100644
+index 0000000..b705181
+--- /dev/null
++++ b/Fluid/GeneratedMemberAccessorRegistry.cs
+@@ -0,0 +1,49 @@
++namespace Fluid
++{
++    internal static class GeneratedMemberAccessorRegistry
++    {
++        private static readonly Lock _syncLock = new();
++        private static volatile Dictionary<Type, Dictionary<string, IMemberAccessor>> _accessors = new();
++
++        public static Dictionary<string, IMemberAccessor> GetAccessors(Type type)
++        {
++            _accessors.TryGetValue(type, out var accessors);
++            return accessors;
++        }
++
++        public static void Register(Type type, IMemberAccessor accessor, string[] memberNames)
++        {
++            if (type is null)
++            {
++                ExceptionHelper.ThrowArgumentNullException(nameof(type));
++            }
++
++            if (accessor is null)
++            {
++                ExceptionHelper.ThrowArgumentNullException(nameof(accessor));
++            }
++
++            if (memberNames is null)
++            {
++                ExceptionHelper.ThrowArgumentNullException(nameof(memberNames));
++            }
++
++            lock (_syncLock)
++            {
++                var members = _accessors.TryGetValue(type, out var existing)
++                    ? new Dictionary<string, IMemberAccessor>(existing, StringComparer.Ordinal)
++                    : new Dictionary<string, IMemberAccessor>(StringComparer.Ordinal);
++
++                foreach (var name in memberNames)
++                {
++                    members[name] = accessor;
++                }
++
++                _accessors = new Dictionary<Type, Dictionary<string, IMemberAccessor>>(_accessors)
++                {
++                    [type] = members
++                };
++            }
++        }
++    }
++}
+diff --git a/Fluid/ITemplateOptionsMemberAccessorRegistrar.cs b/Fluid/ITemplateOptionsMemberAccessorRegistrar.cs
+new file mode 100644
+index 0000000..5414ed7
+--- /dev/null
++++ b/Fluid/ITemplateOptionsMemberAccessorRegistrar.cs
+@@ -0,0 +1,17 @@
++using System.ComponentModel;
++
++namespace Fluid
++{
++    /// <summary>
++    /// Registers source-generated member accessors for a <see cref="TemplateOptions"/> instance.
++    /// </summary>
++    [EditorBrowsable(EditorBrowsableState.Never)]
++    public interface ITemplateOptionsMemberAccessorRegistrar
++    {
++        /// <summary>
++        /// Registers source-generated member accessors for the specified <see cref="TemplateOptions"/> instance.
++        /// </summary>
++        /// <param name="options">The options instance to register accessors on.</param>
++        void RegisterMemberAccessors(TemplateOptions options);
++    }
++}
+diff --git a/Fluid/MemberAccessStrategy.cs b/Fluid/MemberAccessStrategy.cs
+index b76dcf6..917446a 100644
+--- a/Fluid/MemberAccessStrategy.cs
++++ b/Fluid/MemberAccessStrategy.cs
+@@ -6,6 +6,13 @@
+ 
+         public abstract void Register(Type type, IEnumerable<KeyValuePair<string, IMemberAccessor>> accessors);
+ 
++        internal virtual void RegisterGeneratedAccessor(Type type)
++        {
++        }
++
++        internal virtual IMemberAccessor GetModelAccessor(Type type, string name)
++            => MemberAccessStrategyExtensions.GetNamedAccessor(type, name, MemberNameStrategy);
++
+         public MemberNameStrategy MemberNameStrategy { get; set; } = MemberNameStrategies.Default;
+ 
+         /// <summary>
+diff --git a/Fluid/MemberAccessStrategyExtensions.cs b/Fluid/MemberAccessStrategyExtensions.cs
+index d607fa3..951f2a3 100644
+--- a/Fluid/MemberAccessStrategyExtensions.cs
++++ b/Fluid/MemberAccessStrategyExtensions.cs
+@@ -1,5 +1,8 @@
+ ﻿using Fluid.Accessors;
+ using System.Collections.Concurrent;
++#if NET5_0_OR_GREATER
++using System.Diagnostics.CodeAnalysis;
++#endif
+ using System.Linq.Expressions;
+ using System.Reflection;
+ 
+@@ -7,6 +10,12 @@ namespace Fluid
+ {
+     public static class MemberAccessStrategyExtensions
+     {
++#if NET5_0_OR_GREATER
++        private const DynamicallyAccessedMemberTypes RegisteredMemberTypes = DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicMethods;
++#endif
++
++        private static readonly bool _dynamicCodeSupported = IsDynamicCodeSupported();
++
+         // A cache of accessors so we don't rebuild them once they are added to global or contextual access strategies
+         internal static ConcurrentDictionary<(Type Type, MemberNameStrategy MemberNameStrategy), Dictionary<string, IMemberAccessor>> _typeMembers = new ConcurrentDictionary<(Type, MemberNameStrategy), Dictionary<string, IMemberAccessor>>();
+ 
+@@ -41,7 +50,9 @@ namespace Fluid
+                     }
+                     else
+                     {
+-                        list[memberNameStrategy(propertyInfo)] = new PropertyInfoAccessor(propertyInfo);
++                        list[memberNameStrategy(propertyInfo)] = _dynamicCodeSupported
++                            ? new PropertyInfoAccessor(propertyInfo)
++                            : new ReflectionPropertyInfoAccessor(propertyInfo);
+                     }
+                 }
+ 
+@@ -58,7 +69,9 @@ namespace Fluid
+                     }
+                     else
+                     {
+-                        list[memberNameStrategy(fieldInfo)] = new DelegateAccessor((o, n) => fieldInfo.GetValue(o));
++                        list[memberNameStrategy(fieldInfo)] = _dynamicCodeSupported
++                            ? new DelegateAccessor((o, n) => fieldInfo.GetValue(o))
++                            : new ReflectionFieldInfoAccessor(fieldInfo);
+                     }
+                 }
+ 
+@@ -84,7 +97,11 @@ namespace Fluid
+         /// </summary>
+         /// <typeparam name="T">The type to register.</typeparam>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T>(this MemberAccessStrategy strategy)
++#else
+         public static void Register<T>(this MemberAccessStrategy strategy)
++#endif
+         {
+             Register(strategy, typeof(T));
+         }
+@@ -94,7 +111,11 @@ namespace Fluid
+         /// </summary>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="type">The type to register.</param>
++#if NET5_0_OR_GREATER
++        public static void Register(this MemberAccessStrategy strategy, [DynamicallyAccessedMembers(RegisteredMemberTypes)] Type type)
++#else
+         public static void Register(this MemberAccessStrategy strategy, Type type)
++#endif
+         {
+             strategy.Register(type, GetTypeMembers(type, strategy.MemberNameStrategy));
+         }
+@@ -105,7 +126,11 @@ namespace Fluid
+         /// <typeparam name="T">The type to register.</typeparam>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="names">The names of the properties in the type to register.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T>(this MemberAccessStrategy strategy, params string[] names)
++#else
+         public static void Register<T>(this MemberAccessStrategy strategy, params string[] names)
++#endif
+         {
+             strategy.Register(typeof(T), names);
+         }
+@@ -116,7 +141,11 @@ namespace Fluid
+         /// <typeparam name="T">The type to register.</typeparam>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="names">The property's expressions in the type to register.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T>(this MemberAccessStrategy strategy, params Expression<Func<T, object>>[] names)
++#else
+         public static void Register<T>(this MemberAccessStrategy strategy, params Expression<Func<T, object>>[] names)
++#endif
+         {
+             strategy.Register<T>(names.Select(ExpressionHelper.GetPropertyName).ToArray());
+         }
+@@ -127,7 +156,11 @@ namespace Fluid
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="type">The type to register.</param>
+         /// <param name="names">The names of the properties in the type to register.</param>
++#if NET5_0_OR_GREATER
++        public static void Register(this MemberAccessStrategy strategy, [DynamicallyAccessedMembers(RegisteredMemberTypes)] Type type, params string[] names)
++#else
+         public static void Register(this MemberAccessStrategy strategy, Type type, params string[] names)
++#endif
+         {
+             var accessors = new Dictionary<string, IMemberAccessor>();
+ 
+@@ -139,6 +172,34 @@ namespace Fluid
+             strategy.Register(type, accessors);
+         }
+ 
++        private static bool IsDynamicCodeSupported()
++        {
++#if NETSTANDARD2_0
++            var runtimeFeatureType = Type.GetType("System.Runtime.CompilerServices.RuntimeFeature, System.Runtime");
++            var property = runtimeFeatureType?.GetProperty("IsDynamicCodeSupported", BindingFlags.Public | BindingFlags.Static);
++
++            return property?.PropertyType != typeof(bool) || (bool)property.GetValue(null);
++#else
++            return System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported;
++#endif
++        }
++
++        /// <summary>
++        /// Registers a named property when accessing a type using an <see cref="IMemberAccessor"/>.
++        /// </summary>
++        /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
++        /// <param name="type">The type to register.</param>
++        /// <param name="name">The name of the property to intercept.</param>
++        /// <param name="getter">The accessor used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register(this MemberAccessStrategy strategy, [DynamicallyAccessedMembers(RegisteredMemberTypes)] Type type, string name, IMemberAccessor getter)
++#else
++        public static void Register(this MemberAccessStrategy strategy, Type type, string name, IMemberAccessor getter)
++#endif
++        {
++            strategy.Register(type, [new KeyValuePair<string, IMemberAccessor>(name, getter)]);
++        }
++
+         /// <summary>
+         /// Registers a named property when accessing a type using a <see cref="IMemberAccessor"/>
+         /// to retrieve the value. The name of the property doesn't have to exist on the object.
+@@ -147,7 +208,11 @@ namespace Fluid
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="name">The name of the property to intercept.</param>
+         /// <param name="getter">The <see cref="IMemberAccessor"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T>(this MemberAccessStrategy strategy, string name, IMemberAccessor getter)
++#else
+         public static void Register<T>(this MemberAccessStrategy strategy, string name, IMemberAccessor getter)
++#endif
+         {
+             strategy.Register(typeof(T), [new KeyValuePair<string, IMemberAccessor>(name, getter)]);
+         }
+@@ -159,7 +224,11 @@ namespace Fluid
+         /// <typeparam name="T">The type to register.</typeparam>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="getter">The <see cref="IMemberAccessor"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T>(this MemberAccessStrategy strategy, IMemberAccessor getter)
++#else
+         public static void Register<T>(this MemberAccessStrategy strategy, IMemberAccessor getter)
++#endif
+         {
+             strategy.Register(typeof(T), [new KeyValuePair<string, IMemberAccessor>("*", getter)]);
+         }
+@@ -171,7 +240,11 @@ namespace Fluid
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="type">The type to register.</param>
+         /// <param name="getter">The <see cref="IMemberAccessor"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register(this MemberAccessStrategy strategy, [DynamicallyAccessedMembers(RegisteredMemberTypes)] Type type, IMemberAccessor getter)
++#else
+         public static void Register(this MemberAccessStrategy strategy, Type type, IMemberAccessor getter)
++#endif
+         {
+             strategy.Register(type, [new KeyValuePair<string, IMemberAccessor>("*", getter)]);
+         }
+@@ -184,7 +257,11 @@ namespace Fluid
+         /// <typeparam name="TResult">The type to return.</typeparam>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/> to register.</param>
+         /// <param name="accessor">The <see cref="T:Func{T, string, TResult}"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T, TResult>(this MemberAccessStrategy strategy, Func<T, string, TResult> accessor)
++#else
+         public static void Register<T, TResult>(this MemberAccessStrategy strategy, Func<T, string, TResult> accessor)
++#endif
+         {
+             Register<T, TResult>(strategy, (obj, name, ctx) => accessor(obj, name));
+         }
+@@ -197,7 +274,11 @@ namespace Fluid
+         /// <typeparam name="TResult">The type to return.</typeparam>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="accessor">The <see cref="T:Func{T, string, TemplateContext, TResult}"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T, TResult>(this MemberAccessStrategy strategy, Func<T, string, TemplateContext, TResult> accessor)
++#else
+         public static void Register<T, TResult>(this MemberAccessStrategy strategy, Func<T, string, TemplateContext, TResult> accessor)
++#endif
+         {
+             strategy.Register(typeof(T), [new KeyValuePair<string, IMemberAccessor>("*", new DelegateAccessor<T, TResult>(accessor))]);
+         }
+@@ -208,7 +289,11 @@ namespace Fluid
+         /// </summary>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="accessor">The <see cref="T:Func{T, string, Task{Object}}"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T, TResult>(this MemberAccessStrategy strategy, Func<T, string, Task<TResult>> accessor)
++#else
+         public static void Register<T, TResult>(this MemberAccessStrategy strategy, Func<T, string, Task<TResult>> accessor)
++#endif
+         {
+             Register<T, TResult>(strategy, (obj, name, ctx) => accessor(obj, name));
+         }
+@@ -219,7 +304,11 @@ namespace Fluid
+         /// </summary>
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="accessor">The <see cref="T:Func{T, string, TemplateContext, Task{TResult}}"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T, TResult>(this MemberAccessStrategy strategy, Func<T, string, TemplateContext, Task<TResult>> accessor)
++#else
+         public static void Register<T, TResult>(this MemberAccessStrategy strategy, Func<T, string, TemplateContext, Task<TResult>> accessor)
++#endif
+         {
+             strategy.Register(typeof(T), [new KeyValuePair<string, IMemberAccessor>("*", new AsyncDelegateAccessor<T, TResult>(accessor))]);
+         }
+@@ -230,7 +319,11 @@ namespace Fluid
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="name">The name of the property.</param>
+         /// <param name="accessor">The <see cref="T:Func{T, Task{TResult}}"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T, TResult>(this MemberAccessStrategy strategy, string name, Func<T, Task<TResult>> accessor)
++#else
+         public static void Register<T, TResult>(this MemberAccessStrategy strategy, string name, Func<T, Task<TResult>> accessor)
++#endif
+         {
+             Register<T, TResult>(strategy, name, (obj, ctx) => accessor(obj));
+         }
+@@ -241,7 +334,11 @@ namespace Fluid
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="name">The name of the property.</param>
+         /// <param name="accessor">The <see cref="T:Func{T, TemplateContext, Task{Object}}"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T, TResult>(this MemberAccessStrategy strategy, string name, Func<T, TemplateContext, Task<TResult>> accessor)
++#else
+         public static void Register<T, TResult>(this MemberAccessStrategy strategy, string name, Func<T, TemplateContext, Task<TResult>> accessor)
++#endif
+         {
+             strategy.Register(typeof(T), [new KeyValuePair<string, IMemberAccessor>(name, new AsyncDelegateAccessor<T, TResult>((obj, propertyName, ctx) => accessor(obj, ctx)))]);
+         }
+@@ -252,7 +349,11 @@ namespace Fluid
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="name">The name of the property.</param>
+         /// <param name="accessor">The <see cref="Func{T, TResult}"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T, TResult>(this MemberAccessStrategy strategy, string name, Func<T, TResult> accessor)
++#else
+         public static void Register<T, TResult>(this MemberAccessStrategy strategy, string name, Func<T, TResult> accessor)
++#endif
+         {
+             Register<T, TResult>(strategy, name, (obj, ctx) => accessor(obj));
+         }
+@@ -263,7 +364,11 @@ namespace Fluid
+         /// <param name="strategy">The <see cref="MemberAccessStrategy"/>.</param>
+         /// <param name="name">The name of the property.</param>
+         /// <param name="accessor">The <see cref="Func{T, TemplateContext, TResult}"/> instance used to retrieve the value.</param>
++#if NET5_0_OR_GREATER
++        public static void Register<[DynamicallyAccessedMembers(RegisteredMemberTypes)] T, TResult>(this MemberAccessStrategy strategy, string name, Func<T, TemplateContext, TResult> accessor)
++#else
+         public static void Register<T, TResult>(this MemberAccessStrategy strategy, string name, Func<T, TemplateContext, TResult> accessor)
++#endif
+         {
+             strategy.Register(typeof(T), [new KeyValuePair<string, IMemberAccessor>(name, new DelegateAccessor<T, TResult>((obj, propertyName, ctx) => accessor(obj, ctx)))]);
+         }
+diff --git a/Fluid/MoneyCurrency.cs b/Fluid/MoneyCurrency.cs
+new file mode 100644
+index 0000000..6f46d27
+--- /dev/null
++++ b/Fluid/MoneyCurrency.cs
+@@ -0,0 +1,50 @@
++namespace Fluid
++{
++    /// <summary>
++    /// Describes a currency used by the money filters.
++    /// </summary>
++    public sealed class MoneyCurrency
++    {
++        /// <summary>
++        /// Initializes a new instance of the <see cref="MoneyCurrency"/> class.
++        /// </summary>
++        /// <param name="code">The ISO 4217 code of the currency, e.g. <c>USD</c>.</param>
++        /// <param name="symbol">The symbol of the currency, e.g. <c>$</c>. When <c>null</c> the code is used.</param>
++        /// <param name="decimalDigits">The number of decimal digits the currency is expressed with.</param>
++        public MoneyCurrency(string code, string symbol = null, int decimalDigits = 2)
++        {
++            if (code is null)
++            {
++                ExceptionHelper.ThrowArgumentNullException(nameof(code));
++            }
++
++#if NET8_0_OR_GREATER
++            ArgumentOutOfRangeException.ThrowIfNegative(decimalDigits);
++#else
++            if (decimalDigits < 0)
++            {
++                throw new ArgumentOutOfRangeException(nameof(decimalDigits));
++            }
++#endif
++
++            Code = code;
++            Symbol = symbol ?? code;
++            DecimalDigits = decimalDigits;
++        }
++
++        /// <summary>
++        /// Gets the ISO 4217 code of the currency.
++        /// </summary>
++        public string Code { get; }
++
++        /// <summary>
++        /// Gets the symbol of the currency.
++        /// </summary>
++        public string Symbol { get; }
++
++        /// <summary>
++        /// Gets the number of decimal digits the currency is expressed with.
++        /// </summary>
++        public int DecimalDigits { get; }
++    }
++}
+diff --git a/Fluid/MoneyOptions.cs b/Fluid/MoneyOptions.cs
+new file mode 100644
+index 0000000..15face1
+--- /dev/null
++++ b/Fluid/MoneyOptions.cs
+@@ -0,0 +1,191 @@
++using Fluid.Utils;
++using System.Collections.Concurrent;
++using System.Globalization;
++
++namespace Fluid
++{
++    /// <summary>
++    /// Configures the money filters registered by <see cref="Filters.MoneyFilters.WithMoneyFilters"/>.
++    /// </summary>
++    /// <remarks>
++    /// Like <see cref="TemplateOptions"/> an instance is expected to be configured once, before any
++    /// template is rendered, and then shared. Formats and currencies are cached the first time they are used.
++    /// </remarks>
++    public class MoneyOptions
++    {
++        private string _moneyFormat;
++        private string _moneyWithCurrencyFormat;
++
++        private readonly ConcurrentDictionary<string, NumberFormatInfo> _numberFormats = new(StringComparer.Ordinal);
++
++        /// <summary>
++        /// Gets or sets whether amounts are expressed in cents, like in Shopify where prices are stored as integers.
++        /// When <c>true</c>, the input of the money filters is divided by 100. The default is <c>false</c>.
++        /// </summary>
++        /// <example>
++        /// With <c>AmountsInCents</c> set to <c>true</c>, <c>{{ 1450 | money }}</c> renders <c>$14.50</c>.
++        /// </example>
++        public bool AmountsInCents { get; set; }
++
++        /// <summary>
++        /// Gets or sets the ISO 4217 code of the currency to use, e.g. <c>EUR</c>.
++        /// When <c>null</c>, the currency of <see cref="TemplateOptions.CultureInfo"/> is used, falling back to <c>USD</c>.
++        /// </summary>
++        public string Currency { get; set; }
++
++        /// <summary>
++        /// Gets or sets the format used by the <c>money</c> and <c>money_without_trailing_zeros</c> filters.
++        /// When <c>null</c>, the format is derived from <see cref="TemplateOptions.CultureInfo"/>.
++        /// </summary>
++        /// <remarks>
++        /// The supported placeholders are <c>{{amount}}</c>, <c>{{amount_no_decimals}}</c>,
++        /// <c>{{amount_with_comma_separator}}</c>, <c>{{amount_no_decimals_with_comma_separator}}</c>,
++        /// <c>{{amount_with_apostrophe_separator}}</c>, <c>{{amount_no_decimals_with_space_separator}}</c>,
++        /// <c>{{amount_with_space_separator}}</c>, <c>{{amount_with_period_and_space_separator}}</c>,
++        /// and the Fluid specific <c>{{currency}}</c> and <c>{{currency_symbol}}</c>.
++        /// Unknown placeholders are rendered verbatim.
++        /// </remarks>
++        /// <example><c>"${{amount}}"</c></example>
++        public string MoneyFormat
++        {
++            get => _moneyFormat;
++            set
++            {
++                _moneyFormat = value;
++                ParsedMoneyFormat = MoneyFormatTemplate.Parse(value);
++            }
++        }
++
++        /// <summary>
++        /// Gets or sets the format used by the <c>money_with_currency</c> filter. When <c>null</c>, the
++        /// format is derived from <see cref="MoneyFormat"/> when it is set, or from <see cref="TemplateOptions.CultureInfo"/>.
++        /// </summary>
++        /// <remarks>
++        /// Supports the same placeholders as <see cref="MoneyFormat"/>.
++        /// </remarks>
++        /// <example><c>"${{amount}} {{currency}}"</c></example>
++        public string MoneyWithCurrencyFormat
++        {
++            get => _moneyWithCurrencyFormat;
++            set
++            {
++                _moneyWithCurrencyFormat = value;
++                ParsedMoneyWithCurrencyFormat = MoneyFormatTemplate.Parse(value);
++            }
++        }
++
++        /// <summary>
++        /// Gets the currencies known to the money filters, keyed by their ISO 4217 code.
++        /// Entries can be added or replaced to support more currencies, or to use a different symbol.
++        /// A currency that is not in this collection is rendered using its code as the symbol.
++        /// </summary>
++        public IDictionary<string, MoneyCurrency> Currencies { get; } = CreateDefaultCurrencies();
++
++        internal MoneyFormatTemplate ParsedMoneyFormat { get; private set; }
++
++        internal MoneyFormatTemplate ParsedMoneyWithCurrencyFormat { get; private set; }
++
++        internal NumberFormatInfo GetNumberFormat(CultureInfo culture, MoneyCurrency currency)
++        {
++            var key = culture.Name + "|" + currency.Code;
++
++            if (_numberFormats.TryGetValue(key, out var numberFormat))
++            {
++                return numberFormat;
++            }
++
++            numberFormat = (NumberFormatInfo)culture.NumberFormat.Clone();
++
++            numberFormat.CurrencySymbol = currency.Symbol;
++            numberFormat.CurrencyDecimalDigits = currency.DecimalDigits;
++
++            // Prices are rendered with a minus sign instead of the accounting notation some cultures use,
++            // e.g. -$10.00 instead of ($10.00). The negative pattern is aligned on the positive one so the
++            // symbol stays at the same place. See https://learn.microsoft.com/dotnet/api/system.globalization.numberformatinfo.currencynegativepattern
++            numberFormat.CurrencyNegativePattern = numberFormat.CurrencyPositivePattern switch
++            {
++                1 => 5, // n$ -> -n$
++                2 => 9, // $ n -> -$ n
++                3 => 8, // n $ -> -n $
++                _ => 1, // $n -> -$n
++            };
++
++            numberFormat.NumberNegativePattern = 1; // -n
++
++            // The 'N' format is used to render amounts without their currency symbol. Align it on the
++            // currency formatting of the culture so both filters produce consistent separators.
++            numberFormat.NumberGroupSeparator = numberFormat.CurrencyGroupSeparator;
++            numberFormat.NumberDecimalSeparator = numberFormat.CurrencyDecimalSeparator;
++            numberFormat.NumberGroupSizes = numberFormat.CurrencyGroupSizes;
++            numberFormat.NumberDecimalDigits = currency.DecimalDigits;
++
++            numberFormat = NumberFormatInfo.ReadOnly(numberFormat);
++
++            _numberFormats[key] = numberFormat;
++
++            return numberFormat;
++        }
++
++        private static Dictionary<string, MoneyCurrency> CreateDefaultCurrencies()
++        {
++            MoneyCurrency[] currencies =
++            [
++                new("AED", "د.إ"),
++                new("ARS", "$"),
++                new("AUD", "$"),
++                new("BGN", "лв"),
++                new("BRL", "R$"),
++                new("CAD", "$"),
++                new("CHF", "CHF"),
++                new("CLP", "$", 0),
++                new("CNY", "¥"),
++                new("COP", "$"),
++                new("CZK", "Kč"),
++                new("DKK", "kr"),
++                new("EGP", "£"),
++                new("EUR", "€"),
++                new("GBP", "£"),
++                new("HKD", "$"),
++                new("HUF", "Ft"),
++                new("IDR", "Rp"),
++                new("ILS", "₪"),
++                new("INR", "₹"),
++                new("ISK", "kr", 0),
++                new("JPY", "¥", 0),
++                new("KRW", "₩", 0),
++                new("KWD", "د.ك", 3),
++                new("MAD", "د.م."),
++                new("MXN", "$"),
++                new("MYR", "RM"),
++                new("NGN", "₦"),
++                new("NOK", "kr"),
++                new("NZD", "$"),
++                new("PEN", "S/"),
++                new("PHP", "₱"),
++                new("PKR", "₨"),
++                new("PLN", "zł"),
++                new("RON", "lei"),
++                new("RUB", "₽"),
++                new("SAR", "﷼"),
++                new("SEK", "kr"),
++                new("SGD", "$"),
++                new("THB", "฿"),
++                new("TRY", "₺"),
++                new("TWD", "$"),
++                new("UAH", "₴"),
++                new("USD", "$"),
++                new("VND", "₫", 0),
++                new("ZAR", "R"),
++            ];
++
++            var result = new Dictionary<string, MoneyCurrency>(currencies.Length, StringComparer.OrdinalIgnoreCase);
++
++            foreach (var currency in currencies)
++            {
++                result[currency.Code] = currency;
++            }
++
++            return result;
++        }
++    }
++}
+diff --git a/Fluid/ParseException.cs b/Fluid/ParseException.cs
+index a4ef367..cdb06cd 100644
+--- a/Fluid/ParseException.cs
++++ b/Fluid/ParseException.cs
+@@ -1,6 +1,6 @@
+ ﻿namespace Fluid
+ {
+-    public sealed class ParseException : Exception
++    public sealed class ParseException : FluidException
+     {
+         //
+         // Summary:
+diff --git a/Fluid/Parser/CompositeFluidTemplate.cs b/Fluid/Parser/CompositeFluidTemplate.cs
+index a85332a..f9604e4 100644
+--- a/Fluid/Parser/CompositeFluidTemplate.cs
++++ b/Fluid/Parser/CompositeFluidTemplate.cs
+@@ -1,27 +1,90 @@
+-﻿using System.Text.Encodings.Web;
++﻿using Fluid.Ast;
++using System.Text.Encodings.Web;
+ 
+ namespace Fluid.Parser
+ {
+-    public sealed class CompositeFluidTemplate : IFluidTemplate
++    public sealed class CompositeFluidTemplate : IFluidTemplate, IStatementList
+     {
+         public CompositeFluidTemplate(params IFluidTemplate[] templates)
+         {
+             Templates = new List<IFluidTemplate>(templates);
++            Statements = CollectStatements(templates);
+         }
+ 
+         public CompositeFluidTemplate(IReadOnlyList<IFluidTemplate> templates)
+         {
+             Templates = new List<IFluidTemplate>(templates);
++            Statements = CollectStatements(templates);
+         }
+ 
+         public IReadOnlyList<IFluidTemplate> Templates { get; }
+ 
+-        public async ValueTask RenderAsync(TextWriter writer, TextEncoder encoder, TemplateContext context)
++        public IReadOnlyList<Statement> Statements { get; }
++
++        public ValueTask RenderAsync(TextWriter writer, TextEncoder encoder, TemplateContext context)
++        {
++            if (writer == null)
++            {
++                ExceptionHelper.ThrowArgumentNullException(nameof(writer));
++            }
++
++            if (encoder == null)
++            {
++                ExceptionHelper.ThrowArgumentNullException(nameof(encoder));
++            }
++
++            if (context == null)
++            {
++                ExceptionHelper.ThrowArgumentNullException(nameof(context));
++            }
++
++            var count = Statements.Count;
++            for (var i = 0; i < count; i++)
++            {
++                var task = Statements[i].WriteToAsync(writer, encoder, context);
++                if (!task.IsCompletedSuccessfully)
++                {
++                    return Awaited(
++                        task,
++                        writer,
++                        encoder,
++                        context,
++                        Statements,
++                        startIndex: i + 1);
++                }
++            }
++
++            return new ValueTask();
++        }
++
++        private static async ValueTask Awaited(
++            ValueTask<Completion> task,
++            TextWriter writer,
++            TextEncoder encoder,
++            TemplateContext context,
++            IReadOnlyList<Statement> statements,
++            int startIndex)
++        {
++            await task;
++            for (var i = startIndex; i < statements.Count; i++)
++            {
++                await statements[i].WriteToAsync(writer, encoder, context);
++            }
++        }
++
++        private static List<Statement> CollectStatements(IEnumerable<IFluidTemplate> templates)
+         {
+-            foreach (var template in Templates)
++            var statements = new List<Statement>();
++            
++            foreach (var template in templates)
+             {
+-                await template.RenderAsync(writer, encoder, context);
++                if (template is IStatementList statementList)
++                {
++                    statements.AddRange(statementList.Statements);
++                }
+             }
++            
++            return statements;
+         }
+     }
+ }
+diff --git a/Fluid/Parser/TagParsers.cs b/Fluid/Parser/TagParsers.cs
+index d779647..5c2d76f 100644
+--- a/Fluid/Parser/TagParsers.cs
++++ b/Fluid/Parser/TagParsers.cs
+@@ -13,6 +13,14 @@ namespace Fluid.Parser
+         public Expression Value;
+     }
+ 
++    public struct TableRowModifier
++    {
++        public bool IsCols;
++        public bool IsLimit;
++        public bool IsOffset;
++        public Expression Value;
++    }
++
+     public readonly struct TagResult
+     {
+         public static readonly TagResult TagOpen = new(true, false);
+diff --git a/Fluid/TemplateContext.cs b/Fluid/TemplateContext.cs
+index 6c95215..6722cec 100644
+--- a/Fluid/TemplateContext.cs
++++ b/Fluid/TemplateContext.cs
+@@ -30,6 +30,11 @@ namespace Fluid
+                 ExceptionHelper.ThrowArgumentNullException(nameof(model));
+             }
+ 
++            if (!ReferenceEquals(options, TemplateOptions.Default))
++            {
++                options.MemberAccessStrategy.RegisterGeneratedAccessor(model.GetType());
++            }
++
+             if (model is FluidValue fluidValue)
+             {
+                 Model = fluidValue;
+@@ -54,6 +59,7 @@ namespace Fluid
+             LocalScope = new Scope(options.Scope, forLoopScope: false, modelNamesComparer);
+             RootScope = LocalScope;
+             CultureInfo = options.CultureInfo;
++            MoneyOptions = options.MoneyOptions;
+             TimeZone = options.TimeZone;
+             Captured = options.Captured;
+             Assigned = options.Assigned;
+@@ -108,6 +114,12 @@ namespace Fluid
+         /// </summary>
+         public CultureInfo CultureInfo { get; set; } = TemplateOptions.Default.CultureInfo;
+ 
++        /// <summary>
++        /// Gets or sets the options used by the money filters. Assigning a different instance allows
++        /// a currency to be selected per rendering, for example based on the current request.
++        /// </summary>
++        public MoneyOptions MoneyOptions { get; set; } = TemplateOptions.Default.MoneyOptions;
++
+         /// <summary>
+         /// Gets or sets the value to returned by the "now" keyword.
+         /// </summary>
+@@ -145,13 +157,11 @@ namespace Fluid
+         /// </summary>
+         internal Scope RootScope { get; set; }
+ 
+-        private Dictionary<string, object> _ambientValues;
+-
+         /// <summary>
+         /// Used to define custom object on this instance to be used in filters and statements
+         /// but which are not available from the template.
+         /// </summary>
+-        public Dictionary<string, object> AmbientValues => _ambientValues ??= new Dictionary<string, object>();
++        public Dictionary<string, object> AmbientValues => field ??= [];
+ 
+         /// <summary>
+         /// Gets or sets a model object that is used to resolve properties in a template. This object is used if local and
+diff --git a/Fluid/TemplateOptions.cs b/Fluid/TemplateOptions.cs
+index 8c6dcc1..ff754c4 100644
+--- a/Fluid/TemplateOptions.cs
++++ b/Fluid/TemplateOptions.cs
+@@ -9,6 +9,24 @@ namespace Fluid
+ {
+     public class TemplateOptions
+     {
++        private MemberAccessStrategy _memberAccessStrategy = new DefaultMemberAccessStrategy();
++
++        /// <summary>
++        /// When set to <c>true</c>, any access to an undefined variable during template rendering will
++        /// immediately throw an <see cref="InvalidOperationException"/>. The default is <c>false</c>, which
++        /// renders undefined variables as empty strings (unless an <see cref="Undefined"/> delegate is provided).
++        /// This property can be set at any time and is checked when undefined variables are accessed.
++        /// </summary>
++        public bool StrictVariables { get; set; }
++
++        /// <summary>
++        /// When set to <c>true</c>, using an unknown filter name in a template will
++        /// immediately throw an <see cref="InvalidOperationException"/> instead of
++        /// silently ignoring the filter or returning the input value. The default is <c>false</c>.
++        /// This can be toggled after construction to enforce stricter authoring rules.
++        /// </summary>
++        public bool StrictFilters { get; set; }
++
+         /// <param name="identifier">The name of the property that is assigned.</param>
+         /// <param name="value">The value that is assigned.</param>
+         /// <param name="context">The <see cref="TemplateContext" /> instance used for rendering the template.</param>
+@@ -25,6 +43,14 @@ namespace Fluid
+         /// <returns>The value to use for the undefined value.</returns>
+         public delegate ValueTask<FluidValue> UndefinedDelegate(string name);
+ 
++        /// <summary>
++        /// Represents the method that will handle the template parsed event.
++        /// </summary>
++        /// <param name="path">The path of the template that was parsed.</param>
++        /// <param name="template">The template that was parsed.</param>
++        /// <returns>The template to use, which may be modified by applying AST visitors or rewriters.</returns>
++        public delegate IFluidTemplate TemplateParsedDelegate(string path, IFluidTemplate template);
++
+         public static readonly TemplateOptions Default = new();
+ 
+         private static readonly JavaScriptEncoder DefaultJavaScriptEncoder = JavaScriptEncoder.Default;
+@@ -32,7 +58,20 @@ namespace Fluid
+         /// <summary>
+         /// Gets ot sets the members than can be accessed in a template.
+         /// </summary>
+-        public MemberAccessStrategy MemberAccessStrategy { get; set; } = new DefaultMemberAccessStrategy();
++        public MemberAccessStrategy MemberAccessStrategy
++        {
++            get => _memberAccessStrategy;
++            set
++            {
++                if (value is null)
++                {
++                    ExceptionHelper.ThrowArgumentNullException(nameof(value));
++                }
++
++                _memberAccessStrategy = value;
++                RegisterGeneratedMemberAccessors();
++            }
++        }
+ 
+         /// <summary>
+         /// Gets or sets the <see cref="IFileProvider"/> used to access files for include and render statements.
+@@ -47,6 +86,16 @@ namespace Fluid
+         /// </remarks>
+         public ITemplateCache TemplateCache { get; set; } = new TemplateCache();
+ 
++        /// <summary>
++        /// Gets or sets the default file extension to use when loading templates with include and render statements.
++        /// If set, the file provider will first check if the file exists with the specified name, then try appending this extension.
++        /// If null or empty, the filename is used as-is without any extension appending.
++        /// </summary>
++        /// <value>
++        /// Default value is ".liquid"
++        /// </value>
++        public string DefaultFileExtension { get; set; } = ".liquid";
++
+         /// <summary>
+         /// Gets or sets the maximum number of steps a script can execute. Leave to 0 for unlimited.
+         /// </summary>
+@@ -65,6 +114,12 @@ namespace Fluid
+         /// </summary>
+         public CultureInfo CultureInfo { get; set; } = CultureInfo.InvariantCulture;
+ 
++        /// <summary>
++        /// Gets or sets the options used by the money filters. These filters are not registered by default,
++        /// use <see cref="MoneyFilters.WithMoneyFilters(FilterCollection)"/> to add them to <see cref="Filters"/>.
++        /// </summary>
++        public MoneyOptions MoneyOptions { get; set; } = new MoneyOptions();
++
+         /// <summary>
+         /// Gets or sets the value returned by the "now" keyword.
+         /// </summary>
+@@ -75,6 +130,27 @@ namespace Fluid
+         /// </summary>
+         public TimeZoneInfo TimeZone { get; set; } = TimeZoneInfo.Local;
+ 
++        /// <summary>
++        /// Gets or sets the function used by the <c>time_zone</c> filter to resolve explicit time zone identifiers.
++        /// </summary>
++        /// <remarks>
++        /// The default uses TimeZoneConverter on all target frameworks.
++        /// Resolvers must return a non-null time zone. <see cref="TimeZoneNotFoundException"/> and
++        /// <see cref="InvalidTimeZoneException"/> leave the date unchanged; other exceptions propagate.
++        /// The special <c>local</c> identifier uses <see cref="TemplateContext.TimeZone"/> instead.
++        /// </remarks>
++        public Func<string, TimeZoneInfo> TimeZoneResolver { get; set; } = ResolveTimeZone;
++
++        private static TimeZoneInfo ResolveTimeZone(string id)
++        {
++            if (TimeZoneConverter.TZConvert.TryGetTimeZoneInfo(id, out var timeZone))
++            {
++                return timeZone;
++            }
++
++            throw new TimeZoneNotFoundException($"The time zone identifier '{id}' could not be resolved.");
++        }
++
+         /// <summary>
+         /// Gets or sets the maximum depth of recursions a script can execute. 100 by default.
+         /// </summary>
+@@ -120,6 +196,12 @@ namespace Fluid
+             set => JsonSerializerOptions.Encoder = value;
+         }
+ 
++        /// <summary>
++        /// Gets or sets the delegate to execute when a template is parsed during include or render statements.
++        /// This can be used to apply AST visitors or rewriters to modify templates before they are rendered or cached.
++        /// </summary>
++        public TemplateParsedDelegate TemplateParsed { get; set; }
++
+         /// <summary>
+         /// Gets or sets the <see cref="JsonSerializerOptions"/> used by the <c>json</c> filter.
+         /// </summary>
+@@ -138,12 +220,25 @@ namespace Fluid
+         /// </summary>
+         public bool Greedy { get; set; } = true;
+ 
++        /// <summary>
++        /// Initializes a new instance of the <see cref="TemplateOptions"/> class.
++        /// </summary>
+         public TemplateOptions()
+         {
+             Filters.WithArrayFilters()
+                 .WithStringFilters()
+                 .WithNumberFilters()
+                 .WithMiscFilters();
++
++            RegisterGeneratedMemberAccessors();
++        }
++
++        private void RegisterGeneratedMemberAccessors()
++        {
++            if (this is ITemplateOptionsMemberAccessorRegistrar registrar)
++            {
++                registrar.RegisterMemberAccessors(this);
++            }
+         }
+     }
+ }
+diff --git a/Fluid/TemplateParseDiagnostics.cs b/Fluid/TemplateParseDiagnostics.cs
+new file mode 100644
+index 0000000..0bf2867
+--- /dev/null
++++ b/Fluid/TemplateParseDiagnostics.cs
+@@ -0,0 +1,27 @@
++namespace Fluid
++{
++    internal static class TemplateParseDiagnostics
++    {
++        internal static ParseException CreateException(string path, string errors)
++        {
++            return new ParseException($"Failed to parse template '{GetDisplayPath(path)}'.\n{errors}");
++        }
++
++        private static string GetDisplayPath(string path)
++        {
++            var isRooted =
++                path.Length > 0 &&
++                (path[0] == '/' ||
++                 path[0] == '\\' ||
++                 (path.Length > 1 && path[1] == ':' && char.IsLetter(path[0])));
++
++            if (!isRooted)
++            {
++                return path;
++            }
++
++            var separator = path.LastIndexOfAny(['/', '\\']);
++            return separator < 0 ? path : path.Substring(separator + 1);
++        }
++    }
++}
+diff --git a/Fluid/Utils/MoneyFormatTemplate.cs b/Fluid/Utils/MoneyFormatTemplate.cs
+new file mode 100644
+index 0000000..a84a923
+--- /dev/null
++++ b/Fluid/Utils/MoneyFormatTemplate.cs
+@@ -0,0 +1,231 @@
++using System.Globalization;
++using System.Text;
++
++namespace Fluid.Utils
++{
++    /// <summary>
++    /// The amount placeholders supported by a money format string. They are intentionally
++    /// culture independent, as defined by https://help.shopify.com/en/manual/payments/currency-formatting.
++    /// </summary>
++    internal enum MoneyAmountFormat
++    {
++        Amount = 0,
++        AmountNoDecimals = 1,
++        AmountWithCommaSeparator = 2,
++        AmountNoDecimalsWithCommaSeparator = 3,
++        AmountWithApostropheSeparator = 4,
++        AmountNoDecimalsWithSpaceSeparator = 5,
++        AmountWithSpaceSeparator = 6,
++        AmountWithPeriodAndSpaceSeparator = 7,
++    }
++
++    internal enum MoneySegmentKind
++    {
++        Literal,
++        Amount,
++        CurrencyCode,
++        CurrencySymbol,
++    }
++
++    internal readonly struct MoneyFormatSegment
++    {
++        public MoneyFormatSegment(string literal)
++        {
++            Kind = MoneySegmentKind.Literal;
++            Literal = literal;
++            Amount = default;
++        }
++
++        public MoneyFormatSegment(MoneyAmountFormat amount)
++        {
++            Kind = MoneySegmentKind.Amount;
++            Literal = null;
++            Amount = amount;
++        }
++
++        public MoneyFormatSegment(MoneySegmentKind kind)
++        {
++            Kind = kind;
++            Literal = null;
++            Amount = default;
++        }
++
++        public MoneySegmentKind Kind { get; }
++        public string Literal { get; }
++        public MoneyAmountFormat Amount { get; }
++    }
++
++    /// <summary>
++    /// A pre-parsed money format string, e.g. <c>${{amount}}</c>. Parsing happens once, when the
++    /// format is assigned on <see cref="MoneyOptions"/>, so that rendering never rescans the string.
++    /// </summary>
++    internal sealed class MoneyFormatTemplate
++    {
++        // Indexed by (int)MoneyAmountFormat * 2 + (noDecimals ? 1 : 0)
++        private static readonly NumberFormatInfo[] AmountFormats = CreateAmountFormats();
++
++        private readonly MoneyFormatSegment[] _segments;
++
++        private MoneyFormatTemplate(MoneyFormatSegment[] segments)
++        {
++            _segments = segments;
++        }
++
++        public static MoneyFormatTemplate Parse(string format)
++        {
++            if (format == null)
++            {
++                return null;
++            }
++
++            var segments = new List<MoneyFormatSegment>();
++
++            // The start of the literal text that hasn't been added to the segments yet.
++            var literalStart = 0;
++            var searchIndex = 0;
++
++            while (searchIndex < format.Length)
++            {
++                var start = format.IndexOf("{{", searchIndex, StringComparison.Ordinal);
++
++                if (start == -1)
++                {
++                    break;
++                }
++
++                var end = format.IndexOf("}}", start + 2, StringComparison.Ordinal);
++
++                if (end == -1)
++                {
++                    break;
++                }
++
++                var name = format.Substring(start + 2, end - start - 2).Trim();
++
++                if (!TryCreateSegment(name, out var segment))
++                {
++                    // Unknown placeholders are rendered verbatim, they stay part of the current literal.
++                    searchIndex = start + 2;
++                    continue;
++                }
++
++                if (start > literalStart)
++                {
++                    segments.Add(new MoneyFormatSegment(format.Substring(literalStart, start - literalStart)));
++                }
++
++                segments.Add(segment);
++                literalStart = end + 2;
++                searchIndex = literalStart;
++            }
++
++            if (literalStart < format.Length)
++            {
++                segments.Add(new MoneyFormatSegment(format.Substring(literalStart)));
++            }
++
++            return new MoneyFormatTemplate(segments.ToArray());
++        }
++
++        private static bool TryCreateSegment(string name, out MoneyFormatSegment segment)
++        {
++            switch (name)
++            {
++                case "amount": segment = new MoneyFormatSegment(MoneyAmountFormat.Amount); return true;
++                case "amount_no_decimals": segment = new MoneyFormatSegment(MoneyAmountFormat.AmountNoDecimals); return true;
++                case "amount_with_comma_separator": segment = new MoneyFormatSegment(MoneyAmountFormat.AmountWithCommaSeparator); return true;
++                case "amount_no_decimals_with_comma_separator": segment = new MoneyFormatSegment(MoneyAmountFormat.AmountNoDecimalsWithCommaSeparator); return true;
++                case "amount_with_apostrophe_separator": segment = new MoneyFormatSegment(MoneyAmountFormat.AmountWithApostropheSeparator); return true;
++                case "amount_no_decimals_with_space_separator": segment = new MoneyFormatSegment(MoneyAmountFormat.AmountNoDecimalsWithSpaceSeparator); return true;
++                case "amount_with_space_separator": segment = new MoneyFormatSegment(MoneyAmountFormat.AmountWithSpaceSeparator); return true;
++                case "amount_with_period_and_space_separator": segment = new MoneyFormatSegment(MoneyAmountFormat.AmountWithPeriodAndSpaceSeparator); return true;
++
++                // Fluid specific placeholders, used to support a currency that is resolved at rendering time.
++                case "currency": segment = new MoneyFormatSegment(MoneySegmentKind.CurrencyCode); return true;
++                case "currency_symbol": segment = new MoneyFormatSegment(MoneySegmentKind.CurrencySymbol); return true;
++
++                default: segment = default; return false;
++            }
++        }
++
++        /// <summary>
++        /// Renders the template.
++        /// </summary>
++        /// <param name="builder">The builder to render to.</param>
++        /// <param name="amount">The amount to render.</param>
++        /// <param name="currency">The currency used by the <c>currency</c> and <c>currency_symbol</c> placeholders.</param>
++        /// <param name="noDecimals">When <c>true</c> every amount placeholder is rendered without decimals.</param>
++        public void Render(ref ValueStringBuilder builder, decimal amount, MoneyCurrency currency, bool noDecimals)
++        {
++            foreach (var segment in _segments)
++            {
++                switch (segment.Kind)
++                {
++                    case MoneySegmentKind.Literal:
++                        builder.Append(segment.Literal);
++                        break;
++
++                    case MoneySegmentKind.Amount:
++                        AppendAmount(ref builder, amount, segment.Amount, noDecimals);
++                        break;
++
++                    case MoneySegmentKind.CurrencyCode:
++                        builder.Append(currency.Code);
++                        break;
++
++                    case MoneySegmentKind.CurrencySymbol:
++                        builder.Append(currency.Symbol);
++                        break;
++                }
++            }
++        }
++
++        private static void AppendAmount(ref ValueStringBuilder builder, decimal amount, MoneyAmountFormat format, bool noDecimals)
++        {
++            var numberFormat = AmountFormats[((int)format * 2) + (noDecimals ? 1 : 0)];
++            var rounded = Math.Round(amount, numberFormat.NumberDecimalDigits, MidpointRounding.AwayFromZero);
++
++            builder.Append(rounded.ToString("N", numberFormat));
++        }
++
++        private static NumberFormatInfo[] CreateAmountFormats()
++        {
++            // group separator, decimal separator, decimal digits
++            (string Group, string Decimal, int Digits)[] specifications =
++            [
++                (",", ".", 2), // amount
++                (",", ".", 0), // amount_no_decimals
++                (".", ",", 2), // amount_with_comma_separator
++                (".", ",", 0), // amount_no_decimals_with_comma_separator
++                ("'", ".", 2), // amount_with_apostrophe_separator
++                (" ", ".", 0), // amount_no_decimals_with_space_separator
++                (" ", ",", 2), // amount_with_space_separator
++                (" ", ".", 2), // amount_with_period_and_space_separator
++            ];
++
++            var result = new NumberFormatInfo[specifications.Length * 2];
++
++            for (var i = 0; i < specifications.Length; i++)
++            {
++                var specification = specifications[i];
++
++                result[i * 2] = CreateAmountFormat(specification.Group, specification.Decimal, specification.Digits);
++                result[(i * 2) + 1] = CreateAmountFormat(specification.Group, specification.Decimal, 0);
++            }
++
++            return result;
++        }
++
++        private static NumberFormatInfo CreateAmountFormat(string groupSeparator, string decimalSeparator, int decimalDigits)
++        {
++            var numberFormat = (NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();
++
++            numberFormat.NumberGroupSeparator = groupSeparator;
++            numberFormat.NumberDecimalSeparator = decimalSeparator;
++            numberFormat.NumberDecimalDigits = decimalDigits;
++            numberFormat.NumberGroupSizes = [3];
++
++            return NumberFormatInfo.ReadOnly(numberFormat);
++        }
++    }
++}
+diff --git a/Fluid/Utils/ValueStringBuilder.cs b/Fluid/Utils/ValueStringBuilder.cs
+new file mode 100644
+index 0000000..cbc489f
+--- /dev/null
++++ b/Fluid/Utils/ValueStringBuilder.cs
+@@ -0,0 +1,261 @@
++// Licensed to the .NET Foundation under one or more agreements.
++// The .NET Foundation licenses this file to you under the MIT license.
++
++using System.Buffers;
++using System.Diagnostics;
++using System.Runtime.CompilerServices;
++using System.Runtime.InteropServices;
++
++#nullable enable
++
++namespace System.Text
++{
++    internal ref partial struct ValueStringBuilder
++    {
++        private char[]? _arrayToReturnToPool;
++        private Span<char> _chars;
++        private int _pos;
++
++        public ValueStringBuilder(Span<char> initialBuffer)
++        {
++            _arrayToReturnToPool = null;
++            _chars = initialBuffer;
++            _pos = 0;
++        }
++
++        public ValueStringBuilder(int initialCapacity)
++        {
++            _arrayToReturnToPool = ArrayPool<char>.Shared.Rent(initialCapacity);
++            _chars = _arrayToReturnToPool;
++            _pos = 0;
++        }
++
++        public int Length
++        {
++            get => _pos;
++            set
++            {
++                Debug.Assert(value >= 0);
++                Debug.Assert(value <= _chars.Length);
++                _pos = value;
++            }
++        }
++
++        public int Capacity => _chars.Length;
++
++        public void EnsureCapacity(int capacity)
++        {
++            Debug.Assert(capacity >= 0);
++
++            if ((uint)capacity > (uint)_chars.Length)
++            {
++                Grow(capacity - _pos);
++            }
++        }
++
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public void NullTerminate()
++        {
++            EnsureCapacity(_pos + 1);
++            _chars[_pos] = '\0';
++        }
++
++        public ref char GetPinnableReference()
++        {
++            return ref MemoryMarshal.GetReference(_chars);
++        }
++
++        public ref char this[int index]
++        {
++            get
++            {
++                Debug.Assert(index < _pos);
++                return ref _chars[index];
++            }
++        }
++
++        public override string ToString()
++        {
++            var value = _chars.Slice(0, _pos).ToString();
++            Dispose();
++            return value;
++        }
++
++        public Span<char> RawChars => _chars;
++
++        public ReadOnlySpan<char> AsSpan() => _chars.Slice(0, _pos);
++
++        public ReadOnlySpan<char> AsSpan(int start) => _chars.Slice(start, _pos - start);
++
++        public ReadOnlySpan<char> AsSpan(int start, int length) => _chars.Slice(start, length);
++
++        public void Insert(int index, char value, int count)
++        {
++            if (_pos > _chars.Length - count)
++            {
++                Grow(count);
++            }
++
++            var remaining = _pos - index;
++            _chars.Slice(index, remaining).CopyTo(_chars.Slice(index + count));
++            _chars.Slice(index, count).Fill(value);
++            _pos += count;
++        }
++
++        public void Insert(int index, string? value)
++        {
++            if (value == null)
++            {
++                return;
++            }
++
++            var count = value.Length;
++
++            if (_pos > _chars.Length - count)
++            {
++                Grow(count);
++            }
++
++            var remaining = _pos - index;
++            _chars.Slice(index, remaining).CopyTo(_chars.Slice(index + count));
++            value
++#if !NET
++                .AsSpan()
++#endif
++                .CopyTo(_chars.Slice(index));
++            _pos += count;
++        }
++
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public void Append(char value)
++        {
++            var pos = _pos;
++            var chars = _chars;
++            if ((uint)pos < (uint)chars.Length)
++            {
++                chars[pos] = value;
++                _pos = pos + 1;
++            }
++            else
++            {
++                GrowAndAppend(value);
++            }
++        }
++
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public void Append(string? value)
++        {
++            if (value == null)
++            {
++                return;
++            }
++
++            var pos = _pos;
++            if (value.Length == 1 && (uint)pos < (uint)_chars.Length)
++            {
++                _chars[pos] = value[0];
++                _pos = pos + 1;
++            }
++            else
++            {
++                AppendSlow(value);
++            }
++        }
++
++        private void AppendSlow(string value)
++        {
++            var pos = _pos;
++            if (pos > _chars.Length - value.Length)
++            {
++                Grow(value.Length);
++            }
++
++            value
++#if !NET
++                .AsSpan()
++#endif
++                .CopyTo(_chars.Slice(pos));
++            _pos += value.Length;
++        }
++
++        public void Append(char value, int count)
++        {
++            if (_pos > _chars.Length - count)
++            {
++                Grow(count);
++            }
++
++            var destination = _chars.Slice(_pos, count);
++            for (var i = 0; i < destination.Length; i++)
++            {
++                destination[i] = value;
++            }
++
++            _pos += count;
++        }
++
++        public void Append(scoped ReadOnlySpan<char> value)
++        {
++            if (_pos > _chars.Length - value.Length)
++            {
++                Grow(value.Length);
++            }
++
++            value.CopyTo(_chars.Slice(_pos));
++            _pos += value.Length;
++        }
++
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public Span<char> AppendSpan(int length)
++        {
++            var originalPosition = _pos;
++            if (originalPosition > _chars.Length - length)
++            {
++                Grow(length);
++            }
++
++            _pos = originalPosition + length;
++            return _chars.Slice(originalPosition, length);
++        }
++
++        [MethodImpl(MethodImplOptions.NoInlining)]
++        private void GrowAndAppend(char value)
++        {
++            Grow(1);
++            Append(value);
++        }
++
++        [MethodImpl(MethodImplOptions.NoInlining)]
++        private void Grow(int additionalCapacityBeyondPosition)
++        {
++            Debug.Assert(additionalCapacityBeyondPosition > 0);
++            Debug.Assert(_pos > _chars.Length - additionalCapacityBeyondPosition);
++
++            const uint ArrayMaxLength = 0x7FFFFFC7;
++            var newCapacity = (int)Math.Max(
++                (uint)(_pos + additionalCapacityBeyondPosition),
++                Math.Min((uint)_chars.Length * 2, ArrayMaxLength));
++
++            var poolArray = ArrayPool<char>.Shared.Rent(newCapacity);
++            _chars.Slice(0, _pos).CopyTo(poolArray);
++
++            var toReturn = _arrayToReturnToPool;
++            _chars = _arrayToReturnToPool = poolArray;
++            if (toReturn != null)
++            {
++                ArrayPool<char>.Shared.Return(toReturn);
++            }
++        }
++
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public void Dispose()
++        {
++            var toReturn = _arrayToReturnToPool;
++            this = default;
++            if (toReturn != null)
++            {
++                ArrayPool<char>.Shared.Return(toReturn);
++            }
++        }
++    }
++}
+diff --git a/Fluid/Values/ArrayValue.cs b/Fluid/Values/ArrayValue.cs
+index 51286f2..5dc2d62 100644
+--- a/Fluid/Values/ArrayValue.cs
++++ b/Fluid/Values/ArrayValue.cs
+@@ -9,11 +9,18 @@ namespace Fluid.Values
+ 
+         public override FluidValues Type => FluidValues.Array;
+ 
++        private readonly ObjectValue _source;
++
+         public ArrayValue(IReadOnlyList<FluidValue> values)
+         {
+             Values = values ?? [];
+         }
+ 
++        internal ArrayValue(IReadOnlyList<FluidValue> values, object source) : this(values)
++        {
++            _source = new ObjectValue(source);
++        }
++
+         public override bool Equals(FluidValue other)
+         {
+             if (other.IsNil())
+@@ -70,6 +77,8 @@ namespace Fluid.Values
+                     }
+                     break;
+ 
++                default:
++                    return _source != null ? _source.GetValueAsync(name, context) : NilValue.Instance;
+             }
+ 
+             return NilValue.Instance;
+diff --git a/Fluid/Values/BlankValue.cs b/Fluid/Values/BlankValue.cs
+index 3710e27..e70a18f 100644
+--- a/Fluid/Values/BlankValue.cs
++++ b/Fluid/Values/BlankValue.cs
+@@ -11,15 +11,17 @@ namespace Fluid.Values
+         {
+         }
+ 
+-        public override FluidValues Type => FluidValues.Empty;
++        public override FluidValues Type => FluidValues.Blank;
+ 
+         public override bool Equals(FluidValue other)
+         {
+             if (other == this) return true;
+             if (other == BooleanValue.False) return true;
+-            if (other == EmptyValue.Instance) return true;
++            if (other == EmptyValue.Instance) return false;
+             if (other.ToObjectValue() == null) return true;
+             if (other.Type == FluidValues.String && string.IsNullOrWhiteSpace(other.ToStringValue())) return true;
++            if (other.Type == FluidValues.Array && other.ToNumberValue() == 0) return true;
++            if (other.Type == FluidValues.Dictionary && other.ToNumberValue() == 0) return true;
+ 
+             return false;
+         }
+diff --git a/Fluid/Values/BooleanValue.cs b/Fluid/Values/BooleanValue.cs
+index 4f2711d..0f2e081 100644
+--- a/Fluid/Values/BooleanValue.cs
++++ b/Fluid/Values/BooleanValue.cs
+@@ -31,6 +31,11 @@ namespace Fluid.Values
+             // blank == false -> true
+             if (other.Type == FluidValues.Blank) return !_value;
+ 
++            if (other.Type != FluidValues.Boolean)
++            {
++                return false;
++            }
++
+             return _value == other.ToBooleanValue();
+         }
+ 
+diff --git a/Fluid/Values/DictionaryDictionaryFluidIndexable.cs b/Fluid/Values/DictionaryDictionaryFluidIndexable.cs
+index 3bc1358..5403ff1 100644
+--- a/Fluid/Values/DictionaryDictionaryFluidIndexable.cs
++++ b/Fluid/Values/DictionaryDictionaryFluidIndexable.cs
+@@ -1,4 +1,5 @@
+-﻿using System.Collections;
++﻿using System;
++using System.Collections;
+ 
+ namespace Fluid.Values
+ {
+@@ -21,10 +22,13 @@ namespace Fluid.Values
+             {
+                 foreach (var key in _dictionary.Keys)
+                 {
+-                    // Only handle string keys since this is what TryGetValue returns
+-                    if (key is string)
++                    if (key is string str)
+                     {
+-                        yield return key.ToString();
++                        yield return str;
++                    }
++                    else
++                    {
++                        yield return ConvertKeyToString(key);
+                     }
+                 }
+             }
+@@ -39,8 +43,27 @@ namespace Fluid.Values
+                 return true;
+             }
+ 
++            foreach (var key in _dictionary.Keys)
++            {
++                if (key is not string && ConvertKeyToString(key) == name)
++                {
++                    value = FluidValue.Create(_dictionary[key], _options);
++                    return true;
++                }
++            }
++
+             value = NilValue.Instance;
+             return false;
+         }
++
++        private string ConvertKeyToString(object key)
++        {
++            return key switch
++            {
++                IFormattable formattable => formattable.ToString(null, _options.CultureInfo),
++                IConvertible convertible => convertible.ToString(_options.CultureInfo),
++                _ => key.ToString()
++            };
++        }
+     }
+ }
+diff --git a/Fluid/Values/EmptyValue.cs b/Fluid/Values/EmptyValue.cs
+index 049adc0..4e4116a 100644
+--- a/Fluid/Values/EmptyValue.cs
++++ b/Fluid/Values/EmptyValue.cs
+@@ -18,7 +18,7 @@ namespace Fluid.Values
+             if (other.Type == FluidValues.String && other.ToStringValue() == "") return true;
+             if (other.Type == FluidValues.Array && other.ToNumberValue() == 0) return true;
+             if (other.Type == FluidValues.Dictionary && other.ToNumberValue() == 0) return true;
+-            if (other == BlankValue.Instance) return true;
++            if (other == BlankValue.Instance) return false;
+             if (other == EmptyValue.Instance) return true;
+             if (other == NilValue.Instance) return false;
+             if (other == UndefinedValue.Instance) return false;
+diff --git a/Fluid/Values/FluidValue.cs b/Fluid/Values/FluidValue.cs
+index fb56fb8..7cbd0f2 100644
+--- a/Fluid/Values/FluidValue.cs
++++ b/Fluid/Values/FluidValue.cs
+@@ -2,6 +2,8 @@
+ using System.Diagnostics;
+ using System.Globalization;
+ using System.Text.Encodings.Web;
++using System.Text.Json;
++using System.Text.Json.Nodes;
+ using System.Text.Json.Serialization;
+ 
+ namespace Fluid.Values
+@@ -142,6 +144,17 @@ namespace Fluid.Values
+ 
+             var typeOfValue = value.GetType();
+ 
++            if (value is JsonValue jsonValue)
++            {
++                return CreateJsonValue(jsonValue);
++            }
++
++            // Check if the value is an enum and convert to string
++            if (typeOfValue.IsEnum)
++            {
++                return new StringValue(value.ToString());
++            }
++
+             switch (System.Type.GetTypeCode(typeOfValue))
+             {
+                 case TypeCode.Boolean:
+@@ -279,9 +292,7 @@ namespace Fluid.Values
+                                 fluidValues.Add(Create(item, options));
+                             }
+ 
+-                            return fluidValues != null
+-                                ? new ArrayValue(fluidValues)
+-                                : ArrayValue.Empty;
++                            return new ArrayValue(fluidValues, enumerable);
+                     }
+ 
+                     return new ObjectValue(value);
+@@ -298,6 +309,36 @@ namespace Fluid.Values
+             }
+         }
+ 
++        private static FluidValue CreateJsonValue(JsonValue value)
++        {
++            if (value.TryGetValue<JsonElement>(out var element))
++            {
++                return element.ValueKind switch
++                {
++                    JsonValueKind.String => StringValue.Create(element.GetString()),
++                    JsonValueKind.Number when element.TryGetInt32(out var integer) => NumberValue.Create(integer),
++                    JsonValueKind.Number when element.TryGetDecimal(out var number) => NumberValue.Create(number),
++                    JsonValueKind.Number => NumberValue.Create(decimal.Parse(element.GetRawText(), NumberStyles.Float, CultureInfo.InvariantCulture)),
++                    JsonValueKind.True => BooleanValue.True,
++                    JsonValueKind.False => BooleanValue.False,
++                    JsonValueKind.Null => NilValue.Instance,
++                    _ => new ObjectValue(value)
++                };
++            }
++
++            return value.GetValueKind() switch
++            {
++                JsonValueKind.String when value.TryGetValue<string>(out var text) => StringValue.Create(text),
++                JsonValueKind.String => StringValue.Create(value.ToString()),
++                JsonValueKind.Number when value.TryGetValue<decimal>(out var number) => NumberValue.Create(number),
++                JsonValueKind.Number => NumberValue.Create(decimal.Parse(value.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture)),
++                JsonValueKind.True => BooleanValue.True,
++                JsonValueKind.False => BooleanValue.False,
++                JsonValueKind.Null => NilValue.Instance,
++                _ => new ObjectValue(value)
++            };
++        }
++
+         public virtual bool Contains(FluidValue value)
+         {
+             // Used by the 'contains' keyword
+diff --git a/Fluid/Values/NumberValue.cs b/Fluid/Values/NumberValue.cs
+index 3bcbe4a..fc3ee9f 100644
+--- a/Fluid/Values/NumberValue.cs
++++ b/Fluid/Values/NumberValue.cs
+@@ -34,15 +34,60 @@ namespace Fluid.Values
+ 
+         public override bool Equals(FluidValue other)
+         {
+-            // Delegating other types 
++            // Delegating special cases to other types
+             if (other == BlankValue.Instance || other == NilValue.Instance || other == EmptyValue.Instance)
+             {
+                 return false;
+             }
+ 
++            if (other.Type != FluidValues.Number)
++            {
++                return false;
++            }
++
+             return _value == other.ToNumberValue();
+         }
+ 
++        public override ValueTask<FluidValue> GetIndexAsync(FluidValue index, TemplateContext context)
++        {
++            // Integer bit access (e.g. 2[1] == 1). Non-integer numeric values don't support indexers.
++            if (GetScale(_value) != 0)
++            {
++                return NilValue.Instance;
++            }
++
++            if (index.Type != FluidValues.Number || GetScale(index.ToNumberValue()) != 0)
++            {
++                throw new FluidException($"cannot select the property '{index.ToStringValue()}'");
++            }
++
++            var bitIndexAsDecimal = index.ToNumberValue();
++
++            if (bitIndexAsDecimal < 0 || bitIndexAsDecimal > int.MaxValue)
++            {
++                return Zero;
++            }
++
++            var bitIndex = (int)bitIndexAsDecimal;
++
++            long number;
++            try
++            {
++                number = decimal.ToInt64(_value);
++            }
++            catch (OverflowException)
++            {
++                return Zero;
++            }
++
++            if (bitIndex >= 63)
++            {
++                return number < 0 ? Create(1) : Zero;
++            }
++
++            return Create((number >> bitIndex) & 1L);
++        }
++
+         public override bool ToBooleanValue()
+         {
+             return true;
+diff --git a/Fluid/Values/ObjectValueBase.cs b/Fluid/Values/ObjectValueBase.cs
+index b12ca82..d19b299 100644
+--- a/Fluid/Values/ObjectValueBase.cs
++++ b/Fluid/Values/ObjectValueBase.cs
+@@ -49,7 +49,7 @@ namespace Fluid.Values
+ 
+             if (accessor == null && _isModelType.Value && context.AllowModelMembers)
+             {
+-                accessor = MemberAccessStrategyExtensions.GetNamedAccessor(Value.GetType(), name, context.Options.MemberAccessStrategy.MemberNameStrategy);
++                accessor = context.Options.MemberAccessStrategy.GetModelAccessor(Value.GetType(), name);
+             }
+ 
+             if (name.Contains('.'))
+@@ -82,11 +82,14 @@ namespace Fluid.Values
+                 return Create(accessor.Get(Value, name, context), context.Options);
+             }
+ 
++            if (context.Options.StrictVariables)
++            {
++                throw new FluidException($"Undefined variable '{name}'");
++            }
+             if (context.Undefined is not null)
+             {
+                 return context.Undefined.Invoke(name);
+             }
+-            
+             return NilValue.Instance;
+ 
+ 
+@@ -122,6 +125,10 @@ namespace Fluid.Values
+ 
+                 if (accessor == null)
+                 {
++                    if (context.Options.StrictVariables)
++                    {
++                        throw new FluidException($"Undefined variable '{string.Join(".", segments)}'");
++                    }
+                     if (context.Undefined is not null)
+                     {
+                         return await context.Undefined.Invoke(string.Join(".", segments));
+diff --git a/Fluid/Values/StringValue.cs b/Fluid/Values/StringValue.cs
+index 2f2665d..1fe7bcb 100644
+--- a/Fluid/Values/StringValue.cs
++++ b/Fluid/Values/StringValue.cs
+@@ -88,18 +88,18 @@ namespace Fluid.Values
+ 
+         public override bool Equals(FluidValue other)
+         {
+-            if (other.Type == FluidValues.String)
++            // Delegating special cases to other types
++            if (other == BlankValue.Instance || other == NilValue.Instance || other == EmptyValue.Instance)
+             {
+-                return _value == other.ToStringValue();
++                return other.Equals(this);
+             }
+ 
+-            // Delegating other types
+-            if (other == BlankValue.Instance || other == NilValue.Instance || other == EmptyValue.Instance)
++            if (other.Type != FluidValues.String)
+             {
+-                return other.Equals(this);
++                return false;
+             }
+ 
+-            return false;
++            return _value == other.ToStringValue();
+         }
+ 
+         public override ValueTask<FluidValue> GetIndexAsync(FluidValue index, TemplateContext context)
+diff --git a/Fluid/Values/TableRowLoopValue.cs b/Fluid/Values/TableRowLoopValue.cs
+new file mode 100644
+index 0000000..b7b8a3b
+--- /dev/null
++++ b/Fluid/Values/TableRowLoopValue.cs
+@@ -0,0 +1,153 @@
++using System.Globalization;
++using System.Text.Encodings.Web;
++
++namespace Fluid.Values
++{
++    /// <summary>
++    /// Provides information about a parent tablerow loop.
++    /// </summary>
++    public sealed class TableRowLoopValue : FluidValue
++    {
++        private int _length;
++        private int _row;
++        private int _col;
++        private int _cols;
++        private int _index;
++
++        public TableRowLoopValue(int length, int cols)
++        {
++            _length = length;
++            _row = 1;
++            _col = 1;
++            _cols = cols;
++            _index = 0;
++        }
++
++        /// <summary>
++        /// The total number of iterations in the loop.
++        /// </summary>
++        public int Length => _length;
++
++        /// <summary>
++        /// The 1-based index of the current column.
++        /// </summary>
++        public int Col => _col;
++
++        /// <summary>
++        /// The 0-based index of the current column.
++        /// </summary>
++        public int Col0 => _col - 1;
++
++        /// <summary>
++        /// The 1-based index of current row.
++        /// </summary>
++        public int Row => _row;
++
++        /// <summary>
++        /// The 1-based index of the current iteration.
++        /// </summary>
++        public int Index => _index + 1;
++
++        /// <summary>
++        /// The 0-based index of the current iteration.
++        /// </summary>
++        public int Index0 => _index;
++
++        /// <summary>
++        /// The 1-based index of the current iteration, in reverse order.
++        /// </summary>
++        public int RIndex => _length - _index;
++
++        /// <summary>
++        /// The 0-based index of the current iteration, in reverse order.
++        /// </summary>
++        public int RIndex0 => _length - _index - 1;
++
++        /// <summary>
++        /// Returns true if the current iteration is the first.
++        /// </summary>
++        public bool First => _index == 0;
++
++        /// <summary>
++        /// Returns true if the current iteration is the last.
++        /// </summary>
++        public bool Last => _index == _length - 1;
++
++        /// <summary>
++        /// Returns true if the current column is the first in the row.
++        /// </summary>
++        public bool ColFirst => _col == 1;
++
++        /// <summary>
++        /// Returns true if the current column is the last in the row.
++        /// </summary>
++        public bool ColLast => _col == _cols;
++
++        internal void Increment()
++        {
++            _index++;
++
++            if (_col == _cols)
++            {
++                _col = 1;
++                _row++;
++            }
++            else
++            {
++                _col++;
++            }
++        }
++
++        public override FluidValues Type => FluidValues.Dictionary;
++
++        public override bool Equals(FluidValue other)
++        {
++            return false;
++        }
++
++        public override bool ToBooleanValue()
++        {
++            return false;
++        }
++
++        public override decimal ToNumberValue()
++        {
++            return _length;
++        }
++
++        public override object ToObjectValue()
++        {
++            return null;
++        }
++
++        public override string ToStringValue()
++        {
++            return "tablerowloop";
++        }
++
++        public override ValueTask<FluidValue> GetValueAsync(string name, TemplateContext context)
++        {
++            return name switch
++            {
++                "length" => NumberValue.Create(Length),
++                "col" => NumberValue.Create(Col),
++                "col0" => NumberValue.Create(Col0),
++                "row" => NumberValue.Create(Row),
++                "index" => NumberValue.Create(Index),
++                "index0" => NumberValue.Create(Index0),
++                "rindex" => NumberValue.Create(RIndex),
++                "rindex0" => NumberValue.Create(RIndex0),
++                "first" => BooleanValue.Create(First),
++                "last" => BooleanValue.Create(Last),
++                "col_first" => BooleanValue.Create(ColFirst),
++                "col_last" => BooleanValue.Create(ColLast),
++                _ => NilValue.Instance,
++            };
++        }
++
++        public override ValueTask WriteToAsync(TextWriter writer, TextEncoder encoder, CultureInfo cultureInfo)
++        {
++            return default;
++        }
++    }
++}
+diff --git a/Versions.props b/Versions.props
+index ee4633d..04372d9 100644
+--- a/Versions.props
++++ b/Versions.props
+@@ -2,7 +2,7 @@
+   <!-- This file define constants that can be changed per TFM -->
+   <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+     <SystemTextJsonPackageVersion>8.0.5</SystemTextJsonPackageVersion>
+-    <MicrosoftExtensionsFileProvidersAbstractionsPackageVersion>6.0.1</MicrosoftExtensionsFileProvidersAbstractionsPackageVersion>
++    <MicrosoftExtensionsFileProvidersAbstractionsPackageVersion>8.0.0</MicrosoftExtensionsFileProvidersAbstractionsPackageVersion>
+   </PropertyGroup>
+ 
+   <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+@@ -12,4 +12,8 @@
+   <PropertyGroup Condition="'$(TargetFramework)' == 'net9.0'">
+     <MicrosoftExtensionsFileProvidersAbstractionsPackageVersion>9.0.0</MicrosoftExtensionsFileProvidersAbstractionsPackageVersion>
+   </PropertyGroup>
++
++  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
++    <MicrosoftExtensionsFileProvidersAbstractionsPackageVersion>10.0.0</MicrosoftExtensionsFileProvidersAbstractionsPackageVersion>
++  </PropertyGroup>
+ </Project>
+diff --git a/global.json b/global.json
+index aad16d8..c33d7ad 100644
+--- a/global.json
++++ b/global.json
+@@ -1,6 +1,6 @@
+ {
+   "sdk": {
+-    "version": "9.0.100",
++    "version": "10.0.100",
+     "rollForward": "latestMajor"
+   }
+ }
