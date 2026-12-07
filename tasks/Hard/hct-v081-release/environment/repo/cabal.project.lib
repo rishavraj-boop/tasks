@@ -1,3 +1,0 @@
-packages: containers/
-tests: False
-benchmarks: False

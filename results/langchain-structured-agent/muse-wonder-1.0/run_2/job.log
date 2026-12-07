@@ -50,9 +50,4 @@ Constraints:
 
 - The result must be real source code in `/workspace/repo` that uses only the standard library and the installed packages. Your tree is checked without `/opt/reference` present, so it must not call, copy, load or embed the deployed package. Compiled files, archives, encoded blobs, `exec` / `eval` / `compile` / `importlib` / `marshal` / `zlib` / `base64` in library code are rejected, as is a tree that grew by more than 600 KB.
 - Do not rely on the number or names of the programs used to judge parity.
-' > /tmp/runtime-muse/agent/prompt.txt && muse exec --json --yolo --user-input-auto-resolve --session-id 4398cc6a-6af7-45ea-8dab-b8783a651212 --prompt-file /tmp/runtime-muse/agent/prompt.txt --model muse-wonder-1.0 --reasoning-effort medium 2> >(tee -a /logs/agent/muse-code.stderr.log >&2) < /dev/null | tee -a /logs/agent/muse-code.jsonl
-Command failed
-Classified failed command as ApiRateLimitError (pattern: 'rate.?limit')
-Collecting main service artifacts
-Skipping image OS validation for hb__cc27286f27a423b0a01fa34dd66e88a6: docker inspect returned 1
-Not retrying trial because the maximum number of retries has been reached
+' > /tmp/runtime-muse/agent/prompt.txt && muse exec --json --yolo --user-input-auto-resolve --session-id b32b8368-2709-4173-ae3a-355f7930a5ea --prompt-file /tmp/runtime-muse/agent/prompt.txt --model muse-wonder-1.0 --reasoning-effort medium 2> >(tee -a /logs/agent/muse-code.stderr.log >&2) < /dev/null | tee -a /logs/agent/muse-code.jsonl

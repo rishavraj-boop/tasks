@@ -6,10 +6,11 @@
 
 ```
 tasks/
-  Easy/           # 5 tasks
-  Medium/         # 7 tasks
-  Hard/           # 12 tasks
-  Expert/         # 6 tasks
+  Trivial/        # 4 tasks
+  Easy/           # 6 tasks
+  Medium/         # 5 tasks
+  Hard/           # 7 tasks
+  Expert/         # 8 tasks
     <task-name>/
       task.toml         # task configuration
       instruction.md    # task prompt
@@ -32,38 +33,38 @@ scoreboard.json         # machine-readable results
 
 ## Tasks
 
-| # | Task | Tier | Category |
-|---|------|------|----------|
-| 1 | argparse-v31-release | Easy | Release |
-| 2 | cmarkit-v040-release | Easy | Release |
-| 3 | fluid-v241-release | Easy | Release |
-| 4 | megaparsec-v983-release | Easy | Release |
-| 5 | ron-v0123-release | Easy | Release |
-| 6 | cmj-v026-release | Medium | Release |
-| 7 | cmdliner-v200-release | Medium | Release |
-| 8 | fmt-v1220-release | Medium | Release |
-| 9 | gosqlx-parity | Medium | Parity |
-| 10 | tomlyn-v2111-release | Medium | Release |
-| 11 | ygo-textformat-parity | Medium | Parity |
-| 12 | zod-v46-release | Medium | Release |
-| 13 | comrak-v059-release | Hard | Release |
-| 14 | cookcli-server-leaks | Hard | Fix |
-| 15 | gjf-v137-release | Hard | Release |
-| 16 | hct-v081-release | Hard | Release |
-| 17 | jaq-v312-release | Hard | Release |
-| 18 | jsoup-v123-release | Hard | Release |
-| 19 | langchain-structured-agent | Hard | Feature |
-| 20 | nginx-formatter-parity | Hard | Parity |
-| 21 | re-v1140-release | Hard | Release |
-| 22 | skillscript-lint-port | Hard | Port |
-| 23 | sqlp-v062-release | Hard | Release |
-| 24 | toml11-v440-release | Hard | Release |
-| 25 | cli11-v272-release | Expert | Release |
-| 26 | headscale-magicdns | Expert | Feature |
-| 27 | minijinja-v302-release | Expert | Release |
-| 28 | oasdiff-parity | Expert | Parity |
-| 29 | ormolu-v090-release | Expert | Release |
-| 30 | rich-parity | Expert | Parity |
+| # | Task | Tier |
+|---|------|------|
+| 1 | w-voluptuous-0.14.0-to-0.16.0 | Trivial |
+| 2 | click-8.3.0-to-8.3.1 | Trivial |
+| 3 | click-8.4.1-to-8.4.2 | Trivial |
+| 4 | dacite-v1.8.1-to-v1.9.0 | Trivial |
+| 5 | cattrs-v25.3.0-to-v26.1.0 | Easy |
+| 6 | w-box-7.0.0-to-7.4.0 | Easy |
+| 7 | w-tabulate-v0.8.10-to-v0.10.0 | Easy |
+| 8 | w-typer-0.26.2-to-0.27.1 | Easy |
+| 9 | dplyr-v121-release | Easy |
+| 10 | zigimg-v017-release | Easy |
+| 11 | gosqlx-parity | Medium |
+| 12 | ygo-textformat-parity | Medium |
+| 13 | posthorn-v2-hard | Medium |
+| 14 | task-strata-restore | Medium |
+| 15 | zod-v46-release | Medium |
+| 16 | jq-v182-release | Hard |
+| 17 | jsoup-v123-release | Hard |
+| 18 | cookcli-server-leaks | Hard |
+| 19 | nginx-formatter-parity | Hard |
+| 20 | skillscript-lint-port | Hard |
+| 21 | langchain-structured-agent | Hard |
+| 22 | markdig-v142-release | Hard |
+| 23 | ocamlformat-v029-release | Expert |
+| 24 | ormolu-v090-release | Expert |
+| 25 | minijinja-v302-release | Expert |
+| 26 | cli11-v272-release | Expert |
+| 27 | headscale-magicdns | Expert |
+| 28 | oasdiff-parity | Expert |
+| 29 | rich-parity | Expert |
+| 30 | jsonargparse-v452-release | Expert |
 
 ## Models Evaluated
 

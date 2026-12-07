@@ -1,1 +1,0 @@
-[range(.) | tojson] | join(",") | "[" + . + "]" | fromjson

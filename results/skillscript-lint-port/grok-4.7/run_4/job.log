@@ -142,3 +142,12 @@ rm -f /tmp/.grok-build-b7047c3c-4e40-450f-a26e-e8b8fe75c41c.pid /tmp/.grok-build
 tail -c 65536 /logs/agent/grok-build.txt 2>/dev/null
 exit "${STATUS:-1}"
 
+Running command: mkdir -p /logs/agent
+if [ -d "$HOME/.grok/sessions" ]; then
+  rm -rf /logs/agent/sessions
+  cp -R "$HOME/.grok/sessions" /logs/agent/sessions
+fi
+Command outputs captured
+Wrote grok-build trajectory to /opt/evalforge/jobs/fixed34-20261203-145430/skillscript-lint-port__grok-4.7__r2__a2/skillscript-lint-port__54kEoB2/agent/trajectory.json
+Collecting main service artifacts
+Skipping image OS validation for hb__9ffe2bf21768771d3863de864b4f54c0: docker inspect returned 1

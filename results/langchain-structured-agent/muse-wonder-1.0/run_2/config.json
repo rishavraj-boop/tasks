@@ -1,6 +1,6 @@
 {
     "schema_version": 1,
-    "job_name": "langchain-structured-agent__muse-wonder-1.0__r2__a1",
+    "job_name": "langchain-structured-agent__muse-wonder-1.0__r1__a2",
     "jobs_dir": "/opt/evalforge/jobs/remaining16-20261203-145431",
     "n_attempts": 1,
     "install_only": false,

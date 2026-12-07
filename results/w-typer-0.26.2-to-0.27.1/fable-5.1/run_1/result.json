@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "id": "e4efba54-b368-4abf-9e86-297fb6bd07a4",
+    "started_at": "2026-12-05T10:50:12.375742",
+    "updated_at": "2026-12-05T10:03:00.791422Z",
+    "finished_at": null,
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 1,
+        "n_retries": 0,
+        "evals": {
+            "claude-code__claude-fable-5-2__adhoc": {
+                "n_trials": 0,
+                "n_errors": 1,
+                "metrics": [],
+                "pass_at_k": {},
+                "reward_stats": {},
+                "exception_stats": {
+                    "CancelledError": [
+                        "w-typer-0.26.2-to-0.27.1__qLijmQN"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 1722625,
+        "n_cache_tokens": 1629284,
+        "n_output_tokens": 18452,
+        "cost_usd": 1.9972548
+    }
+}

@@ -1,1 +1,0 @@
-[range(.) | try error catch .]

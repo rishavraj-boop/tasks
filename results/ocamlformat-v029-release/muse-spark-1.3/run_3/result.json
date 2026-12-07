@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "id": "5da07dcc-1bdd-491e-a974-11fecb984193",
+    "started_at": "2026-12-07T06:09:42.929098",
+    "updated_at": "2026-12-07T07:09:49.085335Z",
+    "finished_at": null,
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 1,
+        "n_retries": 0,
+        "evals": {
+            "muse-code__muse-spark-1.3__adhoc": {
+                "n_trials": 0,
+                "n_errors": 1,
+                "metrics": [],
+                "pass_at_k": {},
+                "reward_stats": {},
+                "exception_stats": {
+                    "CancelledError": [
+                        "ocamlformat-v029-release__sFpmogW"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 409724329,
+        "n_cache_tokens": 407581452,
+        "n_output_tokens": 583251,
+        "cost_usd": null
+    }
+}
