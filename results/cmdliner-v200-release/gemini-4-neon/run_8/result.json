@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "id": "e5d307f9-3a33-4ac5-949d-350adaf4b948",
+    "started_at": "2026-12-03T15:02:48.689294",
+    "updated_at": "2026-12-03T14:06:30.156062Z",
+    "finished_at": null,
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 1,
+        "n_retries": 0,
+        "evals": {
+            "antigravity-cli__gemini-4-neon__adhoc": {
+                "n_trials": 0,
+                "n_errors": 1,
+                "metrics": [],
+                "pass_at_k": {},
+                "reward_stats": {},
+                "exception_stats": {
+                    "CancelledError": [
+                        "cmdliner-v200-release__Ltbf9rC"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 951176,
+        "n_cache_tokens": 821352,
+        "n_output_tokens": 7127,
+        "cost_usd": 0.6195798
+    }
+}

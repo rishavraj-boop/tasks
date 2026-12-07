@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "id": "ce357455-af19-44ac-b57c-f4469a66bb2b",
+    "started_at": "2026-12-03T14:54:45.805334",
+    "updated_at": "2026-12-03T14:06:30.078563Z",
+    "finished_at": null,
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 1,
+        "n_retries": 0,
+        "evals": {
+            "antigravity-cli__gemini-4-neon__adhoc": {
+                "n_trials": 0,
+                "n_errors": 1,
+                "metrics": [],
+                "pass_at_k": {},
+                "reward_stats": {},
+                "exception_stats": {
+                    "CancelledError": [
+                        "argparse-v31-release__6Gfxaon"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 1941152,
+        "n_cache_tokens": 1675844,
+        "n_output_tokens": 79344,
+        "cost_usd": 2.2374606000000004
+    }
+}

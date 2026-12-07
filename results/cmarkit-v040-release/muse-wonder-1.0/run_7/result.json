@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "id": "fb0f2f31-5ae6-43bc-8169-21e0ff4f841a",
+    "started_at": "2026-12-03T14:31:07.076469",
+    "updated_at": "2026-12-03T13:36:07.844291Z",
+    "finished_at": null,
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 1,
+        "n_retries": 0,
+        "evals": {
+            "muse-code__muse-wonder-1.0__adhoc": {
+                "n_trials": 0,
+                "n_errors": 1,
+                "metrics": [],
+                "pass_at_k": {},
+                "reward_stats": {},
+                "exception_stats": {
+                    "CancelledError": [
+                        "cmarkit-v040-release__Xy54NdD"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 7970943,
+        "n_cache_tokens": 7589820,
+        "n_output_tokens": 18844,
+        "cost_usd": null
+    }
+}

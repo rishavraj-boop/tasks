@@ -1,0 +1,5 @@
+Skipping image OS validation for hb__88a81f455e282d030ee6e8d615670499: docker inspect returned 1
+Running command: apt-get update && apt-get install -y nodejs npm
+Trial cmarkit-v040-release__J9HLEAh cancelled
+Collecting main service artifacts
+Cleanup interrupted for cmarkit-v040-release__J9HLEAh, but agent environment stop is shielded and will complete

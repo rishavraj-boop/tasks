@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "id": "47863dcf-7bc7-4f90-9fba-9fb05d44722a",
+    "started_at": "2026-12-03T15:02:46.642602",
+    "updated_at": "2026-12-03T14:06:30.084591Z",
+    "finished_at": null,
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 1,
+        "n_retries": 0,
+        "evals": {
+            "claude-code__claude-opus-5-5__adhoc": {
+                "n_trials": 0,
+                "n_errors": 1,
+                "metrics": [],
+                "pass_at_k": {},
+                "reward_stats": {},
+                "exception_stats": {
+                    "CancelledError": [
+                        "cmdliner-v200-release__BVZdbFz"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 962179,
+        "n_cache_tokens": 836197,
+        "n_output_tokens": 2158,
+        "cost_usd": 0.8402854000000002
+    }
+}

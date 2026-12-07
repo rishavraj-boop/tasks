@@ -1,0 +1,34 @@
+{
+    "schema_version": 1,
+    "id": "e7277745-10d3-4853-a378-cfff544e2e64",
+    "started_at": "2026-12-03T15:30:01.174729",
+    "updated_at": "2026-12-03T16:30:16.033283Z",
+    "finished_at": null,
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 1,
+        "n_retries": 0,
+        "evals": {
+            "muse-code__muse-spark-1.3__adhoc": {
+                "n_trials": 0,
+                "n_errors": 1,
+                "metrics": [],
+                "pass_at_k": {},
+                "reward_stats": {},
+                "exception_stats": {
+                    "CancelledError": [
+                        "cli11-v272-release__BSMRkYq"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 49279384,
+        "n_cache_tokens": 48850089,
+        "n_output_tokens": 187991,
+        "cost_usd": null
+    }
+}
