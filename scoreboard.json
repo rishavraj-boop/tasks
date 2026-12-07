@@ -1,0 +1,2267 @@
+{
+  "argparse-v31-release": {
+    "tier": "Easy",
+    "opus-5.5": {
+      "n_runs": 10,
+      "n_scored": 2,
+      "n_errors": 8,
+      "cost_usd": 11.45,
+      "best": 0.9941,
+      "all_scores": [
+        0.9941,
+        0.9941
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 5,
+      "n_scored": 2,
+      "n_errors": 3,
+      "cost_usd": 11.97,
+      "best": 1.0,
+      "all_scores": [
+        0.9941,
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 22,
+      "n_scored": 3,
+      "n_errors": 19,
+      "cost_usd": 19.35,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 12,
+      "n_scored": 2,
+      "n_errors": 10,
+      "cost_usd": 20.66,
+      "best": 0.9941,
+      "all_scores": [
+        0.9941,
+        0.9741
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 12,
+      "n_scored": 2,
+      "n_errors": 10,
+      "cost_usd": 0.0,
+      "best": 0.9751,
+      "all_scores": [
+        0.9013,
+        0.9751
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 10,
+      "n_scored": 2,
+      "n_errors": 8,
+      "cost_usd": 0.0,
+      "best": 0.9741,
+      "all_scores": [
+        0.9691,
+        0.9741
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 1.26,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "cmarkit-v040-release": {
+    "tier": "Easy",
+    "opus-5.5": {
+      "n_runs": 16,
+      "n_scored": 1,
+      "n_errors": 15,
+      "cost_usd": 11.46,
+      "best": 0.9558,
+      "all_scores": [
+        0.9558
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 7,
+      "n_scored": 2,
+      "n_errors": 5,
+      "cost_usd": 19.49,
+      "best": 0.9558,
+      "all_scores": [
+        0.9558,
+        0.9558
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 19,
+      "n_scored": 5,
+      "n_errors": 14,
+      "cost_usd": 12.44,
+      "best": 0.9558,
+      "all_scores": [
+        0.9558,
+        0.9558,
+        0.9558,
+        0.9558,
+        0.9558
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 15,
+      "n_scored": 4,
+      "n_errors": 11,
+      "cost_usd": 19.03,
+      "best": 0.9558,
+      "all_scores": [
+        0.9354,
+        0.9558,
+        0.0,
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 17,
+      "n_scored": 2,
+      "n_errors": 15,
+      "cost_usd": 0.0,
+      "best": 0.9747,
+      "all_scores": [
+        0.9747,
+        0.8796
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 15,
+      "n_scored": 2,
+      "n_errors": 13,
+      "cost_usd": 0.0,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.9558
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 1.1,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "fluid-v241-release": {
+    "tier": "Easy",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 21.95,
+      "best": 0.9932,
+      "all_scores": [
+        0.9764,
+        0.9932
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 37.23,
+      "best": 0.9932,
+      "all_scores": [
+        0.9932,
+        0.9889
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 35.57,
+      "best": 0.9963,
+      "all_scores": [
+        0.9963,
+        0.9943,
+        0.9923,
+        0.9963,
+        0.9963
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 1.82,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.9469,
+      "all_scores": [
+        0.8454,
+        0.9469
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.8507,
+      "all_scores": [
+        0.0,
+        0.8507
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 3.0,
+      "best": 0.9972,
+      "all_scores": [
+        0.9837,
+        0.9972
+      ]
+    }
+  },
+  "megaparsec-v983-release": {
+    "tier": "Easy",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 8.64,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 13.76,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 24.66,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 1,
+      "n_errors": 3,
+      "cost_usd": 0.0,
+      "best": 0.9979,
+      "all_scores": [
+        0.9979
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 1.57,
+      "best": 0.9375,
+      "all_scores": [
+        0.8741,
+        0.9375
+      ]
+    }
+  },
+  "ron-v0123-release": {
+    "tier": "Easy",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 12.73,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.98
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 3,
+      "n_scored": 1,
+      "n_errors": 2,
+      "cost_usd": 32.79,
+      "best": 1.0,
+      "all_scores": [
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 19.95,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 24.82,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.94
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.9974,
+      "all_scores": [
+        0.92,
+        0.9974
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 1.97,
+      "best": 1.0,
+      "all_scores": [
+        0.98,
+        1.0
+      ]
+    }
+  },
+  "cmj-v026-release": {
+    "tier": "Medium",
+    "opus-5.5": {
+      "n_runs": 9,
+      "n_scored": 2,
+      "n_errors": 7,
+      "cost_usd": 24.16,
+      "best": 0.9936,
+      "all_scores": [
+        0.9936,
+        0.9936
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 4,
+      "n_scored": 1,
+      "n_errors": 3,
+      "cost_usd": 31.09,
+      "best": 1.0,
+      "all_scores": [
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 13,
+      "n_scored": 4,
+      "n_errors": 9,
+      "cost_usd": 28.32,
+      "best": 0.9712,
+      "all_scores": [
+        0.9584,
+        0.9648,
+        0.9712,
+        0.9648
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 1,
+      "n_errors": 3,
+      "cost_usd": 15.81,
+      "best": 0.0,
+      "all_scores": [
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 7,
+      "n_scored": 2,
+      "n_errors": 5,
+      "cost_usd": 0.0,
+      "best": 0.8444,
+      "all_scores": [
+        0.8444,
+        0.6085
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 8,
+      "n_scored": 1,
+      "n_errors": 7,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 2.76,
+      "best": 0.9537,
+      "all_scores": [
+        0.9537,
+        0.9537
+      ]
+    }
+  },
+  "cmdliner-v200-release": {
+    "tier": "Medium",
+    "opus-5.5": {
+      "n_runs": 17,
+      "n_scored": 2,
+      "n_errors": 15,
+      "cost_usd": 17.37,
+      "best": 0.8878,
+      "all_scores": [
+        0.8878,
+        0.6522
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 8,
+      "n_scored": 2,
+      "n_errors": 6,
+      "cost_usd": 30.47,
+      "best": 0.9378,
+      "all_scores": [
+        0.9378,
+        0.91
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 16,
+      "n_scored": 5,
+      "n_errors": 11,
+      "cost_usd": 18.93,
+      "best": 0.9556,
+      "all_scores": [
+        0.9556,
+        0.9556,
+        0.6022,
+        0.6022,
+        0.6244
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 12,
+      "n_scored": 4,
+      "n_errors": 8,
+      "cost_usd": 23.92,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 15,
+      "n_scored": 2,
+      "n_errors": 13,
+      "cost_usd": 0.0,
+      "best": 0.76,
+      "all_scores": [
+        0.76,
+        0.76
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 15,
+      "n_scored": 2,
+      "n_errors": 13,
+      "cost_usd": 0.0,
+      "best": 0.8,
+      "all_scores": [
+        0.8,
+        0.4244
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 2.02,
+      "best": 0.9556,
+      "all_scores": [
+        0.9378,
+        0.9556
+      ]
+    }
+  },
+  "fmt-v1220-release": {
+    "tier": "Medium",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 21.52,
+      "best": 0.8247,
+      "all_scores": [
+        0.791,
+        0.8247
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 34.21,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 9,
+      "n_scored": 4,
+      "n_errors": 5,
+      "cost_usd": 30.85,
+      "best": 1.0,
+      "all_scores": [
+        0.8499,
+        0.9643,
+        0.8162,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 8,
+      "n_scored": 2,
+      "n_errors": 6,
+      "cost_usd": 0.0,
+      "best": 0.8161,
+      "all_scores": [
+        0.8161,
+        0.7691
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.9375,
+      "all_scores": [
+        0.8161,
+        0.9375
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 3,
+      "n_scored": 3,
+      "n_errors": 0,
+      "cost_usd": 5.04,
+      "best": 0.9375,
+      "all_scores": [
+        0.9375,
+        0.9375,
+        0.9375
+      ]
+    }
+  },
+  "gosqlx-parity": {
+    "tier": "Medium",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 20.69,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 35.48,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 15.89,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 0,
+      "n_errors": 4,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 4,
+      "n_scored": 0,
+      "n_errors": 4,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 1.49,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "tomlyn-v2111-release": {
+    "tier": "Medium",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 25.6,
+      "best": 0.9583,
+      "all_scores": [
+        0.9583,
+        0.2194
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 41.73
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 33.24,
+      "best": 0.9583,
+      "all_scores": [
+        0.8657,
+        0.9583,
+        0.9583,
+        0.9583,
+        0.9583
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 37.56,
+      "best": 0.8657,
+      "all_scores": [
+        0.8657,
+        0.8657
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 5,
+      "n_scored": 2,
+      "n_errors": 3,
+      "cost_usd": 0.0,
+      "best": 0.8843,
+      "all_scores": [
+        0.8009,
+        0.8843
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 3.05,
+      "best": 0.8843,
+      "all_scores": [
+        0.8843,
+        0.8657
+      ]
+    }
+  },
+  "ygo-textformat-parity": {
+    "tier": "Medium",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 1,
+      "n_errors": 3,
+      "cost_usd": 22.22,
+      "best": 0.0,
+      "all_scores": [
+        0.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 52,
+      "n_scored": 0,
+      "n_errors": 52,
+      "cost_usd": 43.23
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 29.68,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 3.35,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "zod-v46-release": {
+    "tier": "Medium",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 26.1,
+      "best": 0.9615,
+      "all_scores": [
+        0.9615,
+        0.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 43.64
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 51.57,
+      "best": 0.9682,
+      "all_scores": [
+        0.9663,
+        0.9144,
+        0.9503,
+        0.9682,
+        0.9572
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 6,
+      "n_scored": 2,
+      "n_errors": 4,
+      "cost_usd": 0.0,
+      "best": 0.9249,
+      "all_scores": [
+        0.9249,
+        0.9091
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 3,
+      "n_scored": 3,
+      "n_errors": 0,
+      "cost_usd": 6.66,
+      "best": 0.9449,
+      "all_scores": [
+        0.9449,
+        0.9289,
+        0.9252
+      ]
+    }
+  },
+  "comrak-v059-release": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 9,
+      "n_scored": 2,
+      "n_errors": 7,
+      "cost_usd": 33.97,
+      "best": 0.9117,
+      "all_scores": [
+        0.8875,
+        0.9117
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 51.11,
+      "best": 0.9089,
+      "all_scores": [
+        0.9089,
+        0.9002
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 12,
+      "n_scored": 5,
+      "n_errors": 7,
+      "cost_usd": 58.89,
+      "best": 0.9465,
+      "all_scores": [
+        0.9126,
+        0.9465,
+        0.9106,
+        0.9311,
+        0.907
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 5,
+      "n_scored": 2,
+      "n_errors": 3,
+      "cost_usd": 35.81,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 6,
+      "n_scored": 2,
+      "n_errors": 4,
+      "cost_usd": 0.0,
+      "best": 0.807,
+      "all_scores": [
+        0.807,
+        0.6743
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 6,
+      "n_scored": 2,
+      "n_errors": 4,
+      "cost_usd": 0.0,
+      "best": 0.768,
+      "all_scores": [
+        0.7274,
+        0.768
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 3,
+      "n_scored": 3,
+      "n_errors": 0,
+      "cost_usd": 7.02,
+      "best": 0.9296,
+      "all_scores": [
+        0.9111,
+        0.9296,
+        0.8819
+      ]
+    }
+  },
+  "cookcli-server-leaks": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 12.83,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 23.08,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 4,
+      "n_errors": 4,
+      "cost_usd": 20.39,
+      "best": 1.0,
+      "all_scores": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 20.66
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 0,
+      "n_errors": 4,
+      "cost_usd": 0.0
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.0
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 2.58,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "gjf-v137-release": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 8,
+      "n_scored": 2,
+      "n_errors": 6,
+      "cost_usd": 22.1,
+      "best": 0.975,
+      "all_scores": [
+        0.975,
+        0.9327
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 35.45,
+      "best": 0.975,
+      "all_scores": [
+        0.975,
+        0.975
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 32.13,
+      "best": 0.991,
+      "all_scores": [
+        0.975,
+        0.9738,
+        0.9577,
+        0.991,
+        0.9661
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 6,
+      "n_scored": 2,
+      "n_errors": 4,
+      "cost_usd": 0.0,
+      "best": 0.8251,
+      "all_scores": [
+        0.8251,
+        0.7163
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.9255,
+      "all_scores": [
+        0.9255,
+        0.9172
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 3.14,
+      "best": 0.9661,
+      "all_scores": [
+        0.9405,
+        0.9661
+      ]
+    }
+  },
+  "hct-v081-release": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 5,
+      "n_scored": 1,
+      "n_errors": 4,
+      "cost_usd": 32.49,
+      "best": 0.9983,
+      "all_scores": [
+        0.9983
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 5,
+      "n_scored": 1,
+      "n_errors": 4,
+      "cost_usd": 67.68,
+      "best": 1.0,
+      "all_scores": [
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 52.66,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.9704,
+        0.9722,
+        0.9983,
+        0.9704
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.0065,
+      "all_scores": [
+        0.0065,
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 6,
+      "n_scored": 0,
+      "n_errors": 6,
+      "cost_usd": 0.0
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.9271,
+      "all_scores": [
+        0.9011,
+        0.9271
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 4.32,
+      "best": 0.9983,
+      "all_scores": [
+        0.9983,
+        0.9722
+      ]
+    }
+  },
+  "jaq-v312-release": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 40.52,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 19.01
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 42.56,
+      "best": 1.0,
+      "all_scores": [
+        0.9975,
+        1.0,
+        0.9975,
+        0.9938,
+        0.9929
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 65.65,
+      "best": 0.9875,
+      "all_scores": [
+        0.9875,
+        0.9733
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 1,
+      "n_errors": 1,
+      "cost_usd": 0.0,
+      "best": 0.9255,
+      "all_scores": [
+        0.9255
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 5.78,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.9961
+      ]
+    }
+  },
+  "jsoup-v123-release": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 1,
+      "n_errors": 3,
+      "cost_usd": 38.86,
+      "best": 0.8321,
+      "all_scores": [
+        0.8321
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 4,
+      "n_scored": 0,
+      "n_errors": 4,
+      "cost_usd": 46.89
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 53.66,
+      "best": 0.815,
+      "all_scores": [
+        0.815,
+        0.767,
+        0.7884,
+        0.7964,
+        0.7945
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 21.02,
+      "best": 0.6737,
+      "all_scores": [
+        0.6737,
+        0.6028
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 6,
+      "n_scored": 2,
+      "n_errors": 4,
+      "cost_usd": 0.0,
+      "best": 0.6566,
+      "all_scores": [
+        0.6566,
+        0.6557
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 4,
+      "n_scored": 0,
+      "n_errors": 4,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 5.81,
+      "best": 0.7923,
+      "all_scores": [
+        0.7856,
+        0.7923
+      ]
+    }
+  },
+  "langchain-structured-agent": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 5.86,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 6.1,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 10.38,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 1.37,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.0
+      ]
+    }
+  },
+  "nginx-formatter-parity": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 18.95,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 23.22,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 14.73,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 1.11,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "re-v1140-release": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 12.87,
+      "best": 0.9904,
+      "all_scores": [
+        0.9904,
+        0.9594
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 17.39
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 17.11,
+      "best": 1.0,
+      "all_scores": [
+        0.9594,
+        1.0,
+        0.9688,
+        0.9594,
+        0.9688
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 19.47,
+      "best": 0.8704,
+      "all_scores": [
+        0.8704,
+        0.8319
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.9444,
+      "all_scores": [
+        0.9444,
+        0.8411
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 1.1,
+      "best": 0.9904,
+      "all_scores": [
+        0.8913,
+        0.9904
+      ]
+    }
+  },
+  "skillscript-lint-port": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 20.8,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 22.05
+    },
+    "gemini-4-neon": {
+      "n_runs": 11,
+      "n_scored": 5,
+      "n_errors": 6,
+      "cost_usd": 19.95,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 1,
+      "n_errors": 3,
+      "cost_usd": 18.41,
+      "best": 0.0,
+      "all_scores": [
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 6,
+      "n_scored": 2,
+      "n_errors": 4,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "sqlp-v062-release": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 52.87,
+      "best": 0.9848,
+      "all_scores": [
+        0.9848,
+        0.9816
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 39.39
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 80.4,
+      "best": 0.9962,
+      "all_scores": [
+        0.9819,
+        0.9962,
+        0.991,
+        0.9804,
+        0.9903
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 6,
+      "n_scored": 1,
+      "n_errors": 5,
+      "cost_usd": 0.0,
+      "best": 0.9123,
+      "all_scores": [
+        0.9123
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 10.34,
+      "best": 0.9764,
+      "all_scores": [
+        0.975,
+        0.9764
+      ]
+    }
+  },
+  "toml11-v440-release": {
+    "tier": "Hard",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 31.24,
+      "best": 1.0,
+      "all_scores": [
+        0.9947,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 32.5
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 26.52,
+      "best": 0.9947,
+      "all_scores": [
+        0.9722,
+        0.9754,
+        0.9722,
+        0.9947,
+        0.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 3,
+      "n_scored": 3,
+      "n_errors": 0,
+      "cost_usd": 5.83,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.9828,
+        1.0
+      ]
+    }
+  },
+  "cli11-v272-release": {
+    "tier": "Expert",
+    "opus-5.5": {
+      "n_runs": 15,
+      "n_scored": 1,
+      "n_errors": 14,
+      "cost_usd": 32.51,
+      "best": 0.89,
+      "all_scores": [
+        0.89
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 5,
+      "n_scored": 2,
+      "n_errors": 3,
+      "cost_usd": 31.82,
+      "best": 0.9433,
+      "all_scores": [
+        0.91,
+        0.9433
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 23,
+      "n_scored": 5,
+      "n_errors": 18,
+      "cost_usd": 31.48,
+      "best": 0.9667,
+      "all_scores": [
+        0.9667,
+        0.9467,
+        0.9633,
+        0.9633,
+        0.9467
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 14,
+      "n_scored": 2,
+      "n_errors": 12,
+      "cost_usd": 31.76,
+      "best": 0.9457,
+      "all_scores": [
+        0.9457,
+        0.86
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 14,
+      "n_scored": 0,
+      "n_errors": 14,
+      "cost_usd": 0.0
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 14,
+      "n_scored": 1,
+      "n_errors": 13,
+      "cost_usd": 0.0,
+      "best": 0.86,
+      "all_scores": [
+        0.86
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 4.26,
+      "best": 1.0,
+      "all_scores": [
+        0.91,
+        1.0
+      ]
+    }
+  },
+  "headscale-magicdns": {
+    "tier": "Expert",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 14.94,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 15.2
+    },
+    "gemini-4-neon": {
+      "n_runs": 9,
+      "n_scored": 5,
+      "n_errors": 4,
+      "cost_usd": 22.74,
+      "best": 1.0,
+      "all_scores": [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 21.91,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 2,
+      "n_scored": 1,
+      "n_errors": 1,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 2.71,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.0
+      ]
+    }
+  },
+  "minijinja-v302-release": {
+    "tier": "Expert",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 55.2,
+      "best": 0.9319,
+      "all_scores": [
+        0.9202,
+        0.9319
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 20.56
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 73.63,
+      "best": 0.9298,
+      "all_scores": [
+        0.9298,
+        0.8799,
+        0.9259,
+        0.8953,
+        0.9158
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 75.71,
+      "best": 0.8417,
+      "all_scores": [
+        0.8417,
+        0.8171
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 8,
+      "n_scored": 2,
+      "n_errors": 6,
+      "cost_usd": 0.0,
+      "best": 0.8414,
+      "all_scores": [
+        0.7727,
+        0.8414
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 4,
+      "n_scored": 0,
+      "n_errors": 4,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 3,
+      "n_scored": 3,
+      "n_errors": 0,
+      "cost_usd": 10.27,
+      "best": 0.9115,
+      "all_scores": [
+        0.7788,
+        0.7854,
+        0.9115
+      ]
+    }
+  },
+  "oasdiff-parity": {
+    "tier": "Expert",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 25.26,
+      "best": 1.0,
+      "all_scores": [
+        0.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 32,
+      "n_scored": 2,
+      "n_errors": 30,
+      "cost_usd": 92.65,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 28.39,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "muse-spark-1.3": {
+      "n_runs": 3,
+      "n_scored": 2,
+      "n_errors": 1,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 5.02,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "ormolu-v090-release": {
+    "tier": "Expert",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 43.47,
+      "best": 0.883,
+      "all_scores": [
+        0.8679,
+        0.883
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 4,
+      "n_scored": 1,
+      "n_errors": 3,
+      "cost_usd": 63.62,
+      "best": 0.8137,
+      "all_scores": [
+        0.8137
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 41.83,
+      "best": 0.8823,
+      "all_scores": [
+        0.821,
+        0.8823,
+        0.8543,
+        0.8451,
+        0.8588
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 5,
+      "n_scored": 2,
+      "n_errors": 3,
+      "cost_usd": 61.2,
+      "best": 0.8252,
+      "all_scores": [
+        0.8252,
+        0.7125
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 5,
+      "n_scored": 1,
+      "n_errors": 4,
+      "cost_usd": 0.0,
+      "best": 0.6828,
+      "all_scores": [
+        0.6828
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 6.43,
+      "best": 0.8444,
+      "all_scores": [
+        0.8444,
+        0.7972
+      ]
+    }
+  },
+  "rich-parity": {
+    "tier": "Expert",
+    "opus-5.5": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 12.76,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "fable-5.1": {
+      "n_runs": 2,
+      "n_scored": 1,
+      "n_errors": 1,
+      "cost_usd": 16.65,
+      "best": 1.0,
+      "all_scores": [
+        1.0
+      ]
+    },
+    "gemini-4-neon": {
+      "n_runs": 8,
+      "n_scored": 5,
+      "n_errors": 3,
+      "cost_usd": 17.66,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "grok-4.7": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 25.8,
+      "best": 1.0,
+      "all_scores": [
+        1.0,
+        1.0
+      ]
+    },
+    "muse-spark-1.3": {
+      "n_runs": 4,
+      "n_scored": 2,
+      "n_errors": 2,
+      "cost_usd": 0.0,
+      "best": 0.0,
+      "all_scores": [
+        0.0,
+        0.0
+      ]
+    },
+    "muse-wonder-1.0": {
+      "n_runs": 2,
+      "n_scored": 0,
+      "n_errors": 2,
+      "cost_usd": 0.0
+    },
+    "sol-6.1": {
+      "n_runs": 2,
+      "n_scored": 2,
+      "n_errors": 0,
+      "cost_usd": 2.77,
+      "best": 1.0,
+      "all_scores": [
+        0.0,
+        1.0
+      ]
+    }
+  }
+}
