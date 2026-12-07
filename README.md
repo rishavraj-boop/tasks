@@ -18,17 +18,7 @@ tasks/
       solution/         # reference solution
       environment/      # Docker environment + repo snapshot
 
-results/
-  <task-name>/
-    <model>/
-      run_N/
-        result.json     # scores, cost, timing, eval metrics
-        job.log         # full execution log
-        config.json     # run configuration
-        lock.json       # timing metadata
 
-SCOREBOARD.md           # summary table of best scores
-scoreboard.json         # machine-readable results
 ```
 
 ## Tasks
@@ -78,4 +68,4 @@ scoreboard.json         # machine-readable results
 | muse-wonder-1.0 | Muse |
 | sol-6.1 | OpenAI |
 
-See [SCOREBOARD.md](SCOREBOARD.md) for the full results matrix.
+
