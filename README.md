@@ -1,4 +1,4 @@
-# OriginBench Tasks
+# Tasks
 
 30 coding tasks evaluated across 7 frontier models.
 
